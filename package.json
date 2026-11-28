@@ -12,7 +12,8 @@
     "build:watch": "tsup --watch",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "spec:update": "tsx scripts/update-spec.ts"
   },
   "keywords": [],
   "author": "",

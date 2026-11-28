@@ -67,6 +67,30 @@ export function loadEnvFile(dir: string): boolean {
   return true;
 }
 
+const VISIBLE = 8;
+const SHOW_HEAD_FROM = 20;
+
+/** Under 20 chars: only the last 8 show. 20 or more: the first and last 8 show. */
 export function maskSecret(secret: string): string {
-  return secret.length <= 4 ? '***' : `***${secret.slice(-4)}`;
+  if (secret.length <= VISIBLE) return '*'.repeat(secret.length);
+  const head = secret.length >= SHOW_HEAD_FROM ? secret.slice(0, VISIBLE) : '';
+  const tail = secret.slice(-VISIBLE);
+  return head + '*'.repeat(secret.length - head.length - VISIBLE) + tail;
+}
+
+/**
+ * Reads credentials from `<dir>/.env` and the process environment.
+ * Throws when either value is missing.
+ */
+export function loadCredentials(dir: string): Credentials {
+  loadEnvFile(dir);
+  const clientId = process.env[ENV_KEYS.clientId];
+  const clientSecret = process.env[ENV_KEYS.clientSecret];
+  if (!clientId || !clientSecret) {
+    const missing = Object.values(ENV_KEYS).filter((key) => !process.env[key]);
+    throw new Error(
+      `Missing credentials (${missing.join(', ')}). Run \`toss-invest-cli config init\` first.`,
+    );
+  }
+  return { clientId, clientSecret };
 }

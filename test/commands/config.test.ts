@@ -101,18 +101,18 @@ describe('config show', () => {
     expect(result.err).toEqual([]);
     expect(result.out).toEqual([
       'TOSS_INVEST_CLIENT_ID: my-id',
-      'TOSS_INVEST_CLIENT_SECRET: ***1234',
+      'TOSS_INVEST_CLIENT_SECRET: ******ret-1234',
     ]);
   });
 
-  it('fully masks a secret of four characters or fewer', async () => {
+  it('fully masks a secret of eight characters or fewer', async () => {
     await run(['init'], ['my-id', 'abcd']);
 
     const result = await run(['show']);
 
     expect(result.out).toEqual([
       'TOSS_INVEST_CLIENT_ID: my-id',
-      'TOSS_INVEST_CLIENT_SECRET: ***',
+      'TOSS_INVEST_CLIENT_SECRET: ****',
     ]);
   });
 
@@ -135,7 +135,7 @@ describe('config show', () => {
     expect(result.err).toHaveLength(1);
     expect(result.out).toEqual([
       'TOSS_INVEST_CLIENT_ID: env-id',
-      'TOSS_INVEST_CLIENT_SECRET: ***9876',
+      'TOSS_INVEST_CLIENT_SECRET: *******ret-9876',
     ]);
   });
 });

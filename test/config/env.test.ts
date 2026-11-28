@@ -79,12 +79,18 @@ describe('writeCredentials', () => {
 });
 
 describe('maskSecret', () => {
-  it('keeps only the last four characters', () => {
-    expect(maskSecret('my-secret-1234')).toBe('***1234');
+  it('shows the first and last eight characters of 20 or more', () => {
+    expect(maskSecret('abcdefgh1234ijklmnop')).toBe('abcdefgh****ijklmnop');
+    expect(maskSecret('abcdefgh-1234-ijklmnop')).toBe('abcdefgh******ijklmnop');
   });
 
-  it('hides secrets of four characters or fewer entirely', () => {
-    expect(maskSecret('1234')).toBe('***');
-    expect(maskSecret('ab')).toBe('***');
+  it('shows only the last eight characters under 20', () => {
+    expect(maskSecret('my-secret-1234')).toBe('******ret-1234');
+    expect(maskSecret('abcdefghijklmnopqrs')).toBe('***********lmnopqrs');
+  });
+
+  it('hides secrets of eight characters or fewer entirely', () => {
+    expect(maskSecret('12345678')).toBe('********');
+    expect(maskSecret('ab')).toBe('**');
   });
 });

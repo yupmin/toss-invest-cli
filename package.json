@@ -38,7 +38,8 @@
     "toss-invest-cli": "dist/cli.js"
   },
   "files": [
-    "dist"
+    "dist",
+    "spec"
   ],
   "engines": {
     "node": ">=22"

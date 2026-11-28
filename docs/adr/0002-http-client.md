@@ -9,7 +9,7 @@ Every API call needs the same things: the base URL, error parsing, and rate-limi
 
 ## Decision
 
-- `spec/openapi.json` holds the official OpenAPI document and is committed. `npm run spec:update` refreshes it and prints the version change.
+- `spec/openapi.json` holds the official OpenAPI document and is committed. `npm run spec:update` refreshes it and prints the version change. `check-version` compares its `info.version` with the live spec and exits with code 1 when they differ.
 - `src/http/send.ts` is the only code that calls `fetch`.
 - Retry policy. A request is retried at most 3 times.
 

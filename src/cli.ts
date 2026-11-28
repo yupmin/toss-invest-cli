@@ -2,6 +2,7 @@
 import { Command } from 'commander';
 import pkg from '../package.json' with { type: 'json' };
 import { createAuthCommand } from './commands/auth.js';
+import { createCheckVersionCommand } from './commands/check-version.js';
 import { createConfigCommand } from './commands/config.js';
 import { createHelloCommand } from './commands/hello.js';
 import { ensureStateDir } from './config/state-dir.js';
@@ -20,6 +21,7 @@ program
 program.addCommand(createHelloCommand());
 program.addCommand(createConfigCommand());
 program.addCommand(createAuthCommand());
+program.addCommand(createCheckVersionCommand());
 
 try {
   await program.parseAsync();

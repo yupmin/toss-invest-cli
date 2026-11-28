@@ -7,6 +7,9 @@ import { createAuthCommand } from './commands/auth.js';
 import { createCheckVersionCommand } from './commands/check-version.js';
 import { createConfigCommand } from './commands/config.js';
 import { createHelloCommand } from './commands/hello.js';
+import { createOrderCommand } from './commands/order.js';
+import { createOrderHistoryCommand } from './commands/order-history.js';
+import { createOrderInfoCommand } from './commands/order-info.js';
 import { createTransactionCommand } from './commands/transaction.js';
 import { ensureStateDir } from './config/state-dir.js';
 import { formatError } from './http/errors.js';
@@ -28,6 +31,9 @@ program.addCommand(createCheckVersionCommand());
 program.addCommand(createAccountCommand());
 program.addCommand(createAssetCommand());
 program.addCommand(createTransactionCommand());
+program.addCommand(createOrderCommand());
+program.addCommand(createOrderHistoryCommand());
+program.addCommand(createOrderInfoCommand());
 
 try {
   await program.parseAsync();

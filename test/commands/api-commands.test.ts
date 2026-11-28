@@ -4,8 +4,10 @@ import { join } from 'node:path';
 import type { Command } from 'commander';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAccountCommand, type AccountDeps, type Choice } from '../../src/commands/account.js';
-import type { AccountScopedDeps } from '../../src/commands/account-option.js';
 import { createAssetCommand } from '../../src/commands/asset.js';
+import { createOrderCommand, type OrderDeps } from '../../src/commands/order.js';
+import { createOrderHistoryCommand } from '../../src/commands/order-history.js';
+import { createOrderInfoCommand } from '../../src/commands/order-info.js';
 import { createTransactionCommand } from '../../src/commands/transaction.js';
 import { fakeHttp, json, type RecordedRequest } from '../support/fake-http.js';
 
@@ -13,12 +15,16 @@ let stateDir: string;
 let defaultAccount: string | undefined;
 let timeZone: string;
 let picks: (Choice<unknown>[])[];
+let confirmAnswer: boolean;
+let prompts: string[];
 
 beforeEach(async () => {
   stateDir = await mkdtemp(join(tmpdir(), 'toss-api-cmd-'));
   defaultAccount = undefined;
   timeZone = 'Asia/Seoul';
   picks = [];
+  confirmAnswer = true;
+  prompts = [];
 });
 
 afterEach(async () => {
@@ -27,8 +33,13 @@ afterEach(async () => {
 
 const ACCOUNTS = [{ accountNo: '12345678901', accountSeq: 1, accountType: 'BROKERAGE' }];
 
+function throwInsteadOfExit(command: Command): void {
+  command.exitOverride().configureOutput({ writeErr: () => undefined });
+  command.commands.forEach(throwInsteadOfExit);
+}
+
 async function run(
-  create: (deps: AccountDeps & AccountScopedDeps) => Command,
+  create: (deps: AccountDeps & OrderDeps) => Command,
   args: string[],
   body: unknown,
   isTTY = true,
@@ -42,7 +53,7 @@ async function run(
     apiCalls.push(request);
     return json(200, body);
   });
-  await create({
+  const command = create({
     context: () => ({
       credentials: { clientId: 'client-1', clientSecret: 's3cr3t' },
       stateDir,
@@ -58,10 +69,13 @@ async function run(
       const last = choices.at(-1);
       return last === undefined ? Promise.reject(new Error('no choices')) : Promise.resolve(last.value);
     },
-  })
-    .exitOverride()
-    .configureOutput({ writeErr: () => undefined })
-    .parseAsync(args, { from: 'user' });
+    confirm: (message: string) => {
+      prompts.push(message);
+      return Promise.resolve(confirmAnswer);
+    },
+  });
+  throwInsteadOfExit(command);
+  await command.parseAsync(args, { from: 'user' });
   return { out: log.mock.calls.map((call) => String(call[0])).join('\n'), apiCalls };
 }
 
@@ -266,5 +280,156 @@ describe('transaction', () => {
         message,
       );
     }
+  });
+});
+
+describe('order-history', () => {
+  it('lists orders with the status, filters and page options', async () => {
+    const { apiCalls } = await run(
+      createOrderHistoryCommand,
+      ['list', '-a', '1', '--status', 'closed', '-s', 'AAPL', '--from', '2026-09-01', '--limit', '5'],
+      { result: { orders: [], nextCursor: null, hasNext: false } },
+    );
+
+    expect(apiCalls[0]?.url.pathname).toBe('/api/v1/orders');
+    expect(Object.fromEntries(apiCalls[0]?.url.searchParams ?? [])).toEqual({
+      status: 'CLOSED',
+      symbol: 'AAPL',
+      from: '2026-09-01',
+      limit: '5',
+    });
+  });
+
+  it('requires a known --status', async () => {
+    await expect(run(createOrderHistoryCommand, ['list', '-a', '1'], { result: {} })).rejects.toThrow(
+      '--status',
+    );
+    await expect(
+      run(createOrderHistoryCommand, ['list', '-a', '1', '--status', 'done'], { result: {} }),
+    ).rejects.toThrow('OPEN, CLOSED');
+  });
+
+  it('gets one order by orderId', async () => {
+    const { apiCalls } = await run(createOrderHistoryCommand, ['get', 'ab/c', '-a', '1'], {
+      result: { orderId: 'ab/c' },
+    });
+
+    expect(apiCalls[0]?.url.pathname).toBe('/api/v1/orders/ab%2Fc');
+  });
+});
+
+describe('order-info', () => {
+  it('sends the currency for buying-power', async () => {
+    const { apiCalls } = await run(createOrderInfoCommand, ['buying-power', '-a', '1', '-c', 'usd'], {
+      result: {},
+    });
+
+    expect(apiCalls[0]?.url.pathname).toBe('/api/v1/buying-power');
+    expect(apiCalls[0]?.url.searchParams.get('currency')).toBe('USD');
+  });
+
+  it('sends the symbol for sellable-quantity', async () => {
+    const { apiCalls } = await run(
+      createOrderInfoCommand,
+      ['sellable-quantity', '-a', '1', '-s', '005930'],
+      { result: {} },
+    );
+
+    expect(apiCalls[0]?.url.pathname).toBe('/api/v1/sellable-quantity');
+    expect(apiCalls[0]?.url.searchParams.get('symbol')).toBe('005930');
+  });
+
+  it('prints commissions as rows', async () => {
+    const { out, apiCalls } = await run(createOrderInfoCommand, ['commissions', '-a', '1', '--format', 'csv'], {
+      result: [{ market: 'KR', rate: '0.00015' }],
+    });
+
+    expect(apiCalls[0]?.url.pathname).toBe('/api/v1/commissions');
+    expect(out).toBe('market,rate\nKR,0.00015');
+  });
+});
+
+describe('order', () => {
+  const created = { result: { orderId: 'o-1', clientOrderId: null } };
+
+  it('asks before placing an order and sends the body', async () => {
+    const { out, apiCalls } = await run(
+      createOrderCommand,
+      ['create', '-a', '1', '-s', '005930', '--side', 'buy', '--type', 'limit', '-q', '10', '-p', '70000', '--format', 'csv'],
+      created,
+    );
+
+    expect(prompts).toEqual(['BUY 10 005930 at LIMIT 70000 on accountSeq 1. Send?']);
+    expect(apiCalls[0]?.method).toBe('POST');
+    expect(apiCalls[0]?.url.pathname).toBe('/api/v1/orders');
+    expect(JSON.parse(apiCalls[0]?.body ?? '')).toEqual({
+      symbol: '005930',
+      side: 'BUY',
+      orderType: 'LIMIT',
+      quantity: '10',
+      price: '70000',
+    });
+    expect(out).toBe('orderId,clientOrderId\no-1,');
+  });
+
+  it('sends nothing when the confirmation is declined', async () => {
+    confirmAnswer = false;
+
+    const { out, apiCalls } = await run(createOrderCommand, ['cancel', 'o-1', '-a', '1'], created);
+
+    expect(apiCalls).toEqual([]);
+    expect(out).toBe('Not sent.');
+  });
+
+  it('skips the confirmation with --yes', async () => {
+    const { apiCalls } = await run(
+      createOrderCommand,
+      ['create', '-a', '1', '-s', 'AAPL', '--side', 'buy', '--type', 'market', '--amount', '100', '--yes'],
+      created,
+    );
+
+    expect(prompts).toEqual([]);
+    expect(JSON.parse(apiCalls[0]?.body ?? '')).toEqual({
+      symbol: 'AAPL',
+      side: 'BUY',
+      orderType: 'MARKET',
+      orderAmount: '100',
+    });
+  });
+
+  it('modifies and cancels by orderId', async () => {
+    const modify = await run(
+      createOrderCommand,
+      ['modify', 'o-1', '-a', '1', '--type', 'limit', '-p', '71000', '-q', '15', '-y'],
+      { result: { orderId: 'o-2' } },
+    );
+    const cancel = await run(createOrderCommand, ['cancel', 'o-2', '-a', '1', '-y'], {
+      result: { orderId: 'o-3' },
+    });
+
+    expect(modify.apiCalls[0]?.url.pathname).toBe('/api/v1/orders/o-1/modify');
+    expect(JSON.parse(modify.apiCalls[0]?.body ?? '')).toEqual({
+      orderType: 'LIMIT',
+      quantity: '15',
+      price: '71000',
+    });
+    expect(cancel.apiCalls[0]?.url.pathname).toBe('/api/v1/orders/o-2/cancel');
+    expect(cancel.apiCalls[0]?.body).toBe('{}');
+  });
+
+  it('rejects an inconsistent order before asking or calling the API', async () => {
+    const base = ['create', '-a', '1', '-s', '005930', '--side', 'buy'];
+    const bad = [
+      [['--type', 'limit', '-p', '70000'], 'exactly one of --quantity and --amount'],
+      [['--type', 'limit', '-q', '1', '--amount', '5', '-p', '1'], 'exactly one'],
+      [['--type', 'limit', '-q', '1'], '--price is required'],
+      [['--type', 'market', '-q', '1', '-p', '1'], '--price is not allowed'],
+      [['--type', 'stop', '-q', '1'], 'LIMIT, MARKET'],
+      [['--type', 'market', '-q', '-1'], 'must be a number'],
+    ] as const;
+    for (const [args, message] of bad) {
+      await expect(run(createOrderCommand, [...base, ...args], created)).rejects.toThrow(message);
+    }
+    expect(prompts).toEqual([]);
   });
 });

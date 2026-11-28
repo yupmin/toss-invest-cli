@@ -131,7 +131,7 @@ export function loadTimeZone(dir: string): string {
   const value = process.env[ENV_KEYS.timeZone];
   if (value === undefined || value === '') return systemTimeZone();
   if (!isTimeZone(value)) {
-    throw new Error(`${ENV_KEYS.timeZone} is not an IANA time zone: '${value}'. Run \`toss-invest-cli config init\`.`);
+    throw new Error(`${ENV_KEYS.timeZone} is not an IANA time zone: '${value}'. Run \`toss-invest-cli config set timezone <zone>\`.`);
   }
   return value;
 }

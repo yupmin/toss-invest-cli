@@ -98,6 +98,24 @@ describe('send', () => {
     expect(http.requests).toHaveLength(1);
   });
 
+  it.each(['PUT', 'PATCH', 'DELETE', 'POST'] as const)('does not retry a %s on 502, 503, 504 or a network failure', async (method) => {
+    for (const outcome of [502, 503, 504].map((status) => new Response('', { status }))) {
+      const http = fakeHttp([outcome, json(200, {})]);
+      await expect(send({ method, path: '/x' }, http.deps)).rejects.toMatchObject({ status: outcome.status });
+      expect(http.requests).toHaveLength(1);
+    }
+    const http = fakeHttp([new TypeError('fetch failed'), json(200, {})]);
+    await expect(send({ method, path: '/x' }, http.deps)).rejects.toMatchObject({ code: 'network-error' });
+    expect(http.requests).toHaveLength(1);
+  });
+
+  it.each([502, 504])('retries a GET on %i', async (status) => {
+    const http = fakeHttp([new Response('', { status }), json(200, { ok: true })]);
+
+    await expect(send({ method: 'GET', path: '/x' }, http.deps)).resolves.toEqual({ ok: true });
+    expect(http.requests).toHaveLength(2);
+  });
+
   it('does not retry other client errors', async () => {
     const http = fakeHttp([json(400, { error: { code: 'invalid-request', message: 'bad' } })]);
 

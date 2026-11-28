@@ -5,7 +5,7 @@
 
 ## Context
 
-API commands such as `account` and `asset` return `{ "result": ... }`. People read the output in a terminal, and scripts read it from a pipe. `config`, `auth`, `check-version` and `account --select-default-account` print their own messages and are out of scope.
+API commands such as `account` and `asset` return `{ "result": ... }`. People read the output in a terminal, and scripts read it from a pipe. `hello`, `config`, `auth`, `check-version` and `account --select-default-account` print their own messages and are out of scope.
 
 ## Decision
 
@@ -35,10 +35,11 @@ API commands such as `account` and `asset` return `{ "result": ... }`. People re
 | `CONDITIONAL_ORDER` | `conditional-order` | 5 |
 | `CONDITIONAL_ORDER_HISTORY` | `conditional-order-history` | 10 |
 
-The limits can change without notice. `X-RateLimit-Limit` in each response has the current one.
+The limits can change without notice. `X-RateLimit-Limit` in each response has the current one. No operation in `spec/openapi.json` belongs to `MARKET_INDICATOR_PRICE` yet, so `market-indicator-price` does not exist. `GET /api/v1/market-indicators/prices` is in `MARKET_INDICATOR`.
 
-- A group with more than one API has one subcommand per API, named after the operation in kebab case without the group's noun: `order create|modify|cancel`, `order-history list|get`, `order-info buying-power|sellable-quantity|commissions`, `conditional-order create|modify|cancel` and `conditional-order-history list|get`. A group with one API has no subcommand.
-- A path parameter, such as `orderId`, is a positional argument. Query parameters and body fields are options, named after the field in kebab case where that is clear: `orderType` is `--order-type` and `expireDate` is `--expire-date`.
+- A group with more than one API has one subcommand per API, named after the operation in kebab case without the group's noun: `order create|modify|cancel`, `order-history list|get`, `order-info buying-power|sellable-quantity|commissions`, `conditional-order create|modify|cancel`, `conditional-order-history list|get`, `stock get|warnings`, `stock-trading-trend credit-trades|investor-trading|program-trades|securities-lending|short-selling`, `market-info exchange-rate|kr-calendar|us-calendar`, `market-data orderbook|price-limit|prices|trades`, `ranking stocks|investor-trading`, `market-indicator investor-trading|prices` and `sector list|get|etfs|stocks`. When the operation name is only the group's noun, as with `getStocks` and `getRankings`, the subcommand is `get` or what it ranks (`stocks`). A group with one API, such as `stock-all`, `market-data-chart`, `market-indicator-chart` and `sector-ranking`, has no subcommand.
+- A path parameter, such as `orderId`, is a positional argument. Query parameters and body fields are options, named after the field in kebab case where that is clear: `orderType` is `--order-type` and `expireDate` is `--expire-date`. `exchange-rate` shortens `baseCurrency` and `quoteCurrency` to `--base` and `--quote`. A boolean query is a flag: `--exclude-investment-caution`, `--no-adjusted`, and `--common-share` or `--no-common-share`. Without the flag, the CLI leaves the parameter out and the server default applies.
+- Enum values are accepted in any case and sent as the spec spells them: `--duration REALTIME` sends `realtime`.
 
 - An API command prints only `$.result`. A response with no body, such as the 204 of `conditional-order cancel`, prints nothing to stdout and `Done.` to stderr.
 - `--json-path` selects a node of the result first, such as `$.items` or `$.items[0]`. Only `$`, `.key` and `[index]` are supported. A missing node is an error.
@@ -48,7 +49,10 @@ The limits can change without notice. `X-RateLimit-Limit` in each response has t
 - In `table` and `csv`, a cell that holds an object or an array shows `[object]`. `json` prints the full value.
 - `table` pads Hangul and CJK characters as two columns wide. `csv` quotes fields per RFC 4180.
 - Options that the API takes as a header, such as the account (`X-Tossinvest-Account`), are command options like `--account`. When `--account` is omitted, `TOSS_INVEST_DEFAULT_ACCOUNT` is used, and with neither the command fails with a hint.
-- A paginated API prints one page. `--cursor` and `--limit` pass through, and the next cursor is in the output (`--json-path '$.nextCursor'`).
+- A paginated API prints one page. Its paging parameters pass through as options, and the next page's key is in the output.
+  - Cursor pages: `--cursor` and `--limit`, next key `$.nextCursor`.
+  - Time-series pages (`stock-trading-trend`, `market-indicator investor-trading`): `--until` and `--count`, next key `$.nextUntil`.
+  - Candles (`market-data-chart`, `market-indicator-chart`): `--before` and `--count`, next key `$.nextBefore`.
 
 ## Consequences
 

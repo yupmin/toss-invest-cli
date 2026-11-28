@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseEnv } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ENV_KEYS, loadTimeZone, maskSecret, writeEnv } from '../../src/config/env.js';
+import { ENV_KEYS, loadReadOnly, loadTimeZone, maskSecret, writeEnv } from '../../src/config/env.js';
 import { systemTimeZone } from '../../src/time/timezone.js';
 
 const creds = { TOSS_INVEST_CLIENT_ID: 'my-id', TOSS_INVEST_CLIENT_SECRET: 'my-secret-1234' };
@@ -130,5 +130,34 @@ describe('loadTimeZone', () => {
     writeEnv(dir, { TOSS_INVEST_TIMEZONE: 'Mars/Olympus' });
 
     expect(() => loadTimeZone(dir)).toThrow("TOSS_INVEST_TIMEZONE is not an IANA time zone: 'Mars/Olympus'");
+  });
+});
+
+describe('loadReadOnly', () => {
+  afterEach(() => {
+    Reflect.deleteProperty(process.env, ENV_KEYS.readOnly);
+  });
+
+  it('is read-only when TOSS_INVEST_READ_ONLY is unset', () => {
+    expect(loadReadOnly(dir)).toBe(true);
+  });
+
+  it.each([
+    ['0', false],
+    ['1', true],
+    ['', true],
+    ['false', true],
+    ['no', true],
+    [' 0', true],
+  ])('treats %j in .env as read-only=%s', async (value, expected) => {
+    await writeFile(join(dir, '.env'), `TOSS_INVEST_READ_ONLY='${value}'\n`);
+
+    expect(loadReadOnly(dir)).toBe(expected);
+  });
+
+  it('reads the process environment when .env has no value', () => {
+    process.env[ENV_KEYS.readOnly] = '0';
+
+    expect(loadReadOnly(dir)).toBe(false);
   });
 });

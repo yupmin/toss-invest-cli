@@ -34,3 +34,12 @@ export async function printApiResult(
     formatResult(localizeDateTimes(response.result, deps.outputTimeZone()), options, deps.isTTY()),
   );
 }
+
+export function printGet(
+  path: string,
+  query: NonNullable<ApiRequest['query']>,
+  options: OutputOptions,
+  deps: ApiCommandDeps,
+): Promise<void> {
+  return printApiResult({ method: 'GET', path, query }, options, deps);
+}

@@ -9,8 +9,9 @@ The Toss Invest API needs a Client ID and a Client Secret. The CLI also needs so
 
 ## Decision
 
-- `config init` prompts for the credentials and hides the secret as it is typed. It saves them to `<cli-root>/.env` as `TOSS_INVEST_CLIENT_ID` and `TOSS_INVEST_CLIENT_SECRET`. `TOSS_INVEST_` is a constant prefix.
+- `config init` prompts for the credentials and hides the secret as it is typed. It also asks for a time zone, with the system zone preselected (ADR 0005). It saves them to `<cli-root>/.env` as `TOSS_INVEST_CLIENT_ID`, `TOSS_INVEST_CLIENT_SECRET` and `TOSS_INVEST_TIMEZONE`. `TOSS_INVEST_` is a constant prefix.
 - `.env` has mode `0600`. `init` changes only our keys and leaves other keys in place.
+- `account --select-default-account` lists the accounts, lets the user pick one, and saves its `accountSeq` as `TOSS_INVEST_DEFAULT_ACCOUNT` in the same `.env`.
 - `config show` loads `.env` into the environment and then reads from the environment. A missing `.env` prints a warning.
 - Secrets and tokens are masked on output.
   - Under 20 characters: only the last 8 show.

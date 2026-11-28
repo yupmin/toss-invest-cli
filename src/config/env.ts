@@ -1,13 +1,18 @@
 import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseEnv } from 'node:util';
+import { isTimeZone, systemTimeZone } from '../time/timezone.js';
 
 export const ENV_PREFIX = 'TOSS_INVEST_';
 
 export const ENV_KEYS = {
   clientId: `${ENV_PREFIX}CLIENT_ID`,
   clientSecret: `${ENV_PREFIX}CLIENT_SECRET`,
+  defaultAccount: `${ENV_PREFIX}DEFAULT_ACCOUNT`,
+  timeZone: `${ENV_PREFIX}TIMEZONE`,
 } as const;
+
+const CREDENTIAL_FIELDS = ['clientId', 'clientSecret'] as const;
 
 export interface Credentials {
   clientId: string;
@@ -37,21 +42,17 @@ function quote(key: string, value: string): string {
   throw new Error(`Cannot serialize value of ${key}`);
 }
 
-export function writeCredentials(dir: string, creds: Credentials): string {
-  for (const field of Object.keys(ENV_KEYS) as (keyof Credentials)[]) {
-    const result = validateValue(creds[field]);
-    if (result !== true) throw new Error(`${ENV_KEYS[field]}: ${result}`);
+/** Sets `values` in `<dir>/.env`, keeping its other keys. The file ends up mode 0600. */
+export function writeEnv(dir: string, values: Record<string, string>): string {
+  for (const [key, value] of Object.entries(values)) {
+    const result = validateValue(value);
+    if (result !== true) throw new Error(`${key}: ${result}`);
   }
 
   const path = envFilePath(dir);
   const existing = existsSync(path) ? parseEnv(readFileSync(path, 'utf8')) : {};
-  const merged: Record<string, string> = {
-    ...existing,
-    [ENV_KEYS.clientId]: creds.clientId,
-    [ENV_KEYS.clientSecret]: creds.clientSecret,
-  };
-  const content = Object.entries(merged)
-    .map(([key, value]) => quote(key, value))
+  const content = Object.entries({ ...existing, ...values })
+    .flatMap(([key, value]) => (value === undefined ? [] : [quote(key, value)]))
     .join('\n');
 
   writeFileSync(path, `${content}\n`, { mode: FILE_MODE });
@@ -87,10 +88,30 @@ export function loadCredentials(dir: string): Credentials {
   const clientId = process.env[ENV_KEYS.clientId];
   const clientSecret = process.env[ENV_KEYS.clientSecret];
   if (!clientId || !clientSecret) {
-    const missing = Object.values(ENV_KEYS).filter((key) => !process.env[key]);
+    const missing = CREDENTIAL_FIELDS.map((field) => ENV_KEYS[field]).filter(
+      (key) => !process.env[key],
+    );
     throw new Error(
       `Missing credentials (${missing.join(', ')}). Run \`toss-invest-cli config init\` first.`,
     );
   }
   return { clientId, clientSecret };
+}
+
+/** The default accountSeq from `<dir>/.env` or the process environment, if set. */
+export function loadDefaultAccount(dir: string): string | undefined {
+  loadEnvFile(dir);
+  const value = process.env[ENV_KEYS.defaultAccount];
+  return value === '' ? undefined : value;
+}
+
+/** `TOSS_INVEST_TIMEZONE` from `<dir>/.env` or the environment, else the system zone. */
+export function loadTimeZone(dir: string): string {
+  loadEnvFile(dir);
+  const value = process.env[ENV_KEYS.timeZone];
+  if (value === undefined || value === '') return systemTimeZone();
+  if (!isTimeZone(value)) {
+    throw new Error(`${ENV_KEYS.timeZone} is not an IANA time zone: '${value}'. Run \`toss-invest-cli config init\`.`);
+  }
+  return value;
 }

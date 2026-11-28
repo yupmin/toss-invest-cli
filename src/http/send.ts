@@ -14,6 +14,7 @@ export type ApiRequest = {
   method: HttpMethod;
   path: string;
   query?: Record<string, string | number | undefined>;
+  headers?: Record<string, string>;
 } & RequestBody;
 
 export type SendRequest = ApiRequest & { token?: string };
@@ -80,7 +81,7 @@ function buildUrl(baseUrl: string, request: SendRequest): URL {
 }
 
 function buildInit(request: SendRequest): RequestInit {
-  const headers: Record<string, string> = { Accept: 'application/json' };
+  const headers: Record<string, string> = { Accept: 'application/json', ...request.headers };
   if (request.token !== undefined) headers.Authorization = `Bearer ${request.token}`;
   const init: RequestInit = { method: request.method, headers };
   if (request.form !== undefined) {

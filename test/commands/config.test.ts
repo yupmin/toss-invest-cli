@@ -31,8 +31,9 @@ afterEach(async () => {
  * Behaves like an interactive prompt: offers each typed answer to `validate`
  * and resolves with the first one it accepts, recording the rejections.
  */
-function fakePrompts(answers: string[]) {
+function fakePrompts(answers: string[], zone?: string) {
   const asked: string[] = [];
+  const offered: { choices: string[]; initial: string }[] = [];
   const rejections: string[] = [];
   const ask = (message: string, validate: Validate): Promise<string> => {
     asked.push(message);
@@ -43,15 +44,24 @@ function fakePrompts(answers: string[]) {
     }
     return Promise.reject(new Error(`no valid answer for ${message}`));
   };
-  const prompt: ConfigDeps['prompt'] = { input: ask, password: ask };
-  return { prompt, asked, rejections };
+  const select = (message: string, choices: string[], initial: string): Promise<string> => {
+    asked.push(message);
+    offered.push({ choices, initial });
+    return Promise.resolve(zone ?? initial);
+  };
+  const prompt: ConfigDeps['prompt'] = { input: ask, password: ask, select };
+  return { prompt, asked, rejections, offered };
 }
 
-async function run(args: string[], answers: string[] = []) {
+async function run(args: string[], answers: string[] = [], zone?: string) {
   const log = vi.spyOn(console, 'log').mockClear().mockImplementation(() => undefined);
   const warn = vi.spyOn(console, 'warn').mockClear().mockImplementation(() => undefined);
-  const prompts = fakePrompts(answers);
-  await createConfigCommand({ cwd: () => dir, prompt: prompts.prompt })
+  const prompts = fakePrompts(answers, zone);
+  await createConfigCommand({
+    cwd: () => dir,
+    prompt: prompts.prompt,
+    systemTimeZone: () => 'Asia/Seoul',
+  })
     .exitOverride()
     .parseAsync(args, { from: 'user' });
   return {
@@ -62,15 +72,26 @@ async function run(args: string[], answers: string[] = []) {
 }
 
 describe('config init', () => {
-  it('prompts for both credentials and writes a private .env', async () => {
+  it('prompts for the credentials and the time zone and writes a private .env', async () => {
     const result = await run(['init'], ['my-id', 'my-secret-1234']);
 
-    expect(result.asked).toEqual(['Client ID:', 'Client Secret:']);
+    expect(result.asked).toEqual(['Client ID:', 'Client Secret:', 'Time zone (system: Asia/Seoul):']);
     expect(await readFile(join(dir, '.env'), 'utf8')).toBe(
-      "TOSS_INVEST_CLIENT_ID='my-id'\nTOSS_INVEST_CLIENT_SECRET='my-secret-1234'\n",
+      "TOSS_INVEST_CLIENT_ID='my-id'\nTOSS_INVEST_CLIENT_SECRET='my-secret-1234'\nTOSS_INVEST_TIMEZONE='Asia/Seoul'\n",
     );
     expect((await stat(join(dir, '.env'))).mode & 0o777).toBe(0o600);
-    expect(result.out).toEqual([`Wrote credentials to ${join(dir, '.env')}`]);
+    expect(result.out).toEqual([
+      `Wrote credentials and TOSS_INVEST_TIMEZONE=Asia/Seoul to ${join(dir, '.env')}`,
+    ]);
+  });
+
+  it('offers the IANA zones and UTC with the system zone preselected', async () => {
+    const result = await run(['init'], ['my-id', 'my-secret-1234'], 'Europe/London');
+
+    const offer = result.offered[0];
+    expect(offer?.initial).toBe('Asia/Seoul');
+    expect(offer?.choices).toEqual(expect.arrayContaining(['Asia/Seoul', 'America/New_York', 'UTC']));
+    expect(await readFile(join(dir, '.env'), 'utf8')).toContain("TOSS_INVEST_TIMEZONE='Europe/London'");
   });
 
   it('re-asks when an answer is empty or contains a quote', async () => {
@@ -102,6 +123,8 @@ describe('config show', () => {
     expect(result.out).toEqual([
       'TOSS_INVEST_CLIENT_ID: my-id',
       'TOSS_INVEST_CLIENT_SECRET: ******ret-1234',
+      'TOSS_INVEST_DEFAULT_ACCOUNT: (not set)',
+      'TOSS_INVEST_TIMEZONE: Asia/Seoul',
     ]);
   });
 
@@ -113,6 +136,8 @@ describe('config show', () => {
     expect(result.out).toEqual([
       'TOSS_INVEST_CLIENT_ID: my-id',
       'TOSS_INVEST_CLIENT_SECRET: ****',
+      'TOSS_INVEST_DEFAULT_ACCOUNT: (not set)',
+      'TOSS_INVEST_TIMEZONE: Asia/Seoul',
     ]);
   });
 
@@ -123,12 +148,16 @@ describe('config show', () => {
     expect(result.out).toEqual([
       'TOSS_INVEST_CLIENT_ID: (not set)',
       'TOSS_INVEST_CLIENT_SECRET: (not set)',
+      'TOSS_INVEST_DEFAULT_ACCOUNT: (not set)',
+      'TOSS_INVEST_TIMEZONE: (not set), using system Asia/Seoul',
     ]);
   });
 
   it('reads values present only in the process environment', async () => {
     process.env[ENV_KEYS.clientId] = 'env-id';
     process.env[ENV_KEYS.clientSecret] = 'env-secret-9876';
+    process.env[ENV_KEYS.defaultAccount] = '3';
+    process.env[ENV_KEYS.timeZone] = 'UTC';
 
     const result = await run(['show']);
 
@@ -136,6 +165,8 @@ describe('config show', () => {
     expect(result.out).toEqual([
       'TOSS_INVEST_CLIENT_ID: env-id',
       'TOSS_INVEST_CLIENT_SECRET: *******ret-9876',
+      'TOSS_INVEST_DEFAULT_ACCOUNT: 3',
+      'TOSS_INVEST_TIMEZONE: UTC',
     ]);
   });
 });

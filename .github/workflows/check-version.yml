@@ -1,0 +1,24 @@
+name: check-version
+
+# Compares spec/openapi.json with the published spec. A new version exits 1 and fails the run, as a reminder
+# to run `npm run spec:update`. No credentials are used: the spec is public.
+on:
+  schedule:
+    - cron: '0 0 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: node dist/cli.js check-version

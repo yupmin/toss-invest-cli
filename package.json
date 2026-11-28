@@ -19,6 +19,7 @@
   "license": "MIT",
   "type": "module",
   "dependencies": {
+    "@inquirer/prompts": "^8.8.1",
     "commander": "^15.1.0"
   },
   "devDependencies": {

@@ -21,8 +21,10 @@ export function createMarketIndicatorCommand(deps: ApiCommandDeps = defaultApiCo
     .option('--until <date>', 'last day, or nextUntil of the previous page (e.g. 2026-09-30)', parseDate);
   addOutputOptions(investorTrading).action((symbol: string, options: InvestorTradingOptions) =>
     printGet(
-      `/api/v1/market-indicators/${symbol}/investor-trading`,
-      { interval: options.interval, count: options.count, until: options.until },
+      {
+        path: `/api/v1/market-indicators/${symbol}/investor-trading`,
+        query: { interval: options.interval, count: options.count, until: options.until },
+      },
       options,
       deps,
     ),
@@ -32,7 +34,7 @@ export function createMarketIndicatorCommand(deps: ApiCommandDeps = defaultApiCo
     .description('Show the current values of indices and KR bond yields')
     .requiredOption('--symbols <list>', `comma-separated, from ${INDICATORS}`);
   addOutputOptions(prices).action((options: OutputOptions & { symbols: string }) =>
-    printGet('/api/v1/market-indicators/prices', { symbols: options.symbols }, options, deps),
+    printGet({ path: '/api/v1/market-indicators/prices', query: { symbols: options.symbols } }, options, deps),
   );
 
   return new Command('market-indicator')

@@ -7,7 +7,7 @@ import {
   type AccountOption,
   type AccountScopedDeps,
 } from './account-option.js';
-import { printApiResult } from './api-command.js';
+import { printGet } from './api-command.js';
 import { enumParser, parseDate, parseLimit } from './options.js';
 
 const STATUSES = ['OPEN', 'CLOSED'] as const;
@@ -43,9 +43,8 @@ export function createOrderHistoryCommand(
     .option('--limit <n>', 'page size, 1-100 (CLOSED only, server default 20)', parseLimit);
   orderHistory.addCommand(
     addOutputOptions(list).action((options: ListOptions) =>
-      printApiResult(
+      printGet(
         {
-          method: 'GET',
           path: '/api/v1/orders',
           query: {
             status: options.status,
@@ -68,9 +67,8 @@ export function createOrderHistoryCommand(
   );
   orderHistory.addCommand(
     addOutputOptions(get).action((orderId: string, options: GetOptions) =>
-      printApiResult(
+      printGet(
         {
-          method: 'GET',
           path: `/api/v1/orders/${encodeURIComponent(orderId)}`,
           headers: accountHeader(options, deps),
         },

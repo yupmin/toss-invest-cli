@@ -7,7 +7,7 @@ import {
   type AccountOption,
   type AccountScopedDeps,
 } from './account-option.js';
-import { printApiResult } from './api-command.js';
+import { printGet } from './api-command.js';
 import { enumParser, parseLimit } from './options.js';
 
 const STATUSES = ['OPEN', 'CLOSED'] as const;
@@ -36,9 +36,8 @@ export function createConditionalOrderHistoryCommand(
     .option('--cursor <cursor>', 'nextCursor of the previous page')
     .option('--limit <n>', 'page size, 1-100 (server default 20)', parseLimit);
   addOutputOptions(list).action((options: ListOptions) =>
-    printApiResult(
+    printGet(
       {
-        method: 'GET',
         path: '/api/v1/conditional-orders',
         query: {
           status: options.status,
@@ -59,9 +58,8 @@ export function createConditionalOrderHistoryCommand(
       .argument('<conditionalOrderId>', 'conditionalOrderId'),
   );
   addOutputOptions(get).action((id: string, options: OutputOptions & AccountOption) =>
-    printApiResult(
+    printGet(
       {
-        method: 'GET',
         path: `/api/v1/conditional-orders/${encodeURIComponent(id)}`,
         headers: accountHeader(options, deps),
       },

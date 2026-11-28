@@ -13,7 +13,7 @@ export function createMarketDataCommand(deps: ApiCommandDeps = defaultApiCommand
       .description(description)
       .requiredOption('-s, --symbol <symbol>', SYMBOL);
     return addOutputOptions(command).action((options: SymbolOptions) =>
-      printGet(path, { symbol: options.symbol }, options, deps),
+      printGet({ path, query: { symbol: options.symbol } }, options, deps),
     );
   };
 
@@ -21,7 +21,7 @@ export function createMarketDataCommand(deps: ApiCommandDeps = defaultApiCommand
     .description('Show the current prices of symbols')
     .requiredOption('--symbols <list>', 'up to 200 comma-separated symbols (e.g. 005930,AAPL)');
   addOutputOptions(prices).action((options: OutputOptions & { symbols: string }) =>
-    printGet('/api/v1/prices', { symbols: options.symbols }, options, deps),
+    printGet({ path: '/api/v1/prices', query: { symbols: options.symbols } }, options, deps),
   );
 
   const trades = new Command('trades')
@@ -29,7 +29,7 @@ export function createMarketDataCommand(deps: ApiCommandDeps = defaultApiCommand
     .requiredOption('-s, --symbol <symbol>', SYMBOL)
     .option('--count <n>', 'trades, 1-50 (server default 50)', countParser(50));
   addOutputOptions(trades).action((options: SymbolOptions & { count?: number }) =>
-    printGet('/api/v1/trades', { symbol: options.symbol, count: options.count }, options, deps),
+    printGet({ path: '/api/v1/trades', query: { symbol: options.symbol, count: options.count } }, options, deps),
   );
 
   return new Command('market-data')

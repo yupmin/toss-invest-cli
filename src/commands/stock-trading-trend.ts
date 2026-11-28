@@ -31,8 +31,10 @@ export function createStockTradingTrendCommand(
     group.addCommand(
       addOutputOptions(trend).action((symbol: string, options: Options) =>
         printGet(
-          `/api/v1/stocks/${encodeURIComponent(symbol)}/${name}`,
-          { count: options.count, until: options.until },
+          {
+            path: `/api/v1/stocks/${encodeURIComponent(symbol)}/${name}`,
+            query: { count: options.count, until: options.until },
+          },
           options,
           deps,
         ),

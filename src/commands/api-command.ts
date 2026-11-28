@@ -36,10 +36,9 @@ export async function printApiResult(
 }
 
 export function printGet(
-  path: string,
-  query: NonNullable<ApiRequest['query']>,
+  request: Pick<ApiRequest, 'path' | 'query' | 'headers'>,
   options: OutputOptions,
   deps: ApiCommandDeps,
 ): Promise<void> {
-  return printApiResult({ method: 'GET', path, query }, options, deps);
+  return printApiResult({ method: 'GET', ...request }, options, deps);
 }

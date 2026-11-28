@@ -34,12 +34,14 @@ export function createStockAllCommand(deps: ApiCommandDeps = defaultApiCommandDe
     .option('--no-common-share', 'only preferred shares');
   return addOutputOptions(command).action((options: Options) =>
     printGet(
-      '/api/v1/stocks/all',
       {
-        market: options.market,
-        status: options.status,
-        securityType: options.securityType,
-        commonShare: options.commonShare === undefined ? undefined : String(options.commonShare),
+        path: '/api/v1/stocks/all',
+        query: {
+          market: options.market,
+          status: options.status,
+          securityType: options.securityType,
+          commonShare: options.commonShare,
+        },
       },
       options,
       deps,

@@ -21,8 +21,10 @@ export function createSectorRankingCommand(deps: ApiCommandDeps = defaultApiComm
     .requiredOption('--duration <duration>', DURATIONS.join(', '), enumParser(DURATIONS));
   return addOutputOptions(command).action((options: Options) =>
     printGet(
-      '/api/v1/sectors/rankings',
-      { type: options.type, marketCountry: options.marketCountry, duration: options.duration },
+      {
+        path: '/api/v1/sectors/rankings',
+        query: { type: options.type, marketCountry: options.marketCountry, duration: options.duration },
+      },
       options,
       deps,
     ),

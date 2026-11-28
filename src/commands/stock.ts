@@ -7,14 +7,14 @@ export function createStockCommand(deps: ApiCommandDeps = defaultApiCommandDeps)
     .description('Show the name, market, currency and listing of symbols')
     .requiredOption('--symbols <list>', 'up to 200 comma-separated symbols (e.g. 005930,AAPL)');
   addOutputOptions(get).action((options: OutputOptions & { symbols: string }) =>
-    printGet('/api/v1/stocks', { symbols: options.symbols }, options, deps),
+    printGet({ path: '/api/v1/stocks', query: { symbols: options.symbols } }, options, deps),
   );
 
   const warnings = new Command('warnings')
     .description('Show what to know before buying a symbol')
     .argument('<symbol>', 'symbol (e.g. 005930, AAPL)');
   addOutputOptions(warnings).action((symbol: string, options: OutputOptions) =>
-    printGet(`/api/v1/stocks/${encodeURIComponent(symbol)}/warnings`, {}, options, deps),
+    printGet({ path: `/api/v1/stocks/${encodeURIComponent(symbol)}/warnings` }, options, deps),
   );
 
   return new Command('stock')

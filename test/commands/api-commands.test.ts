@@ -611,6 +611,7 @@ describe('market commands', () => {
       { market: 'KOSPI', status: 'DELISTED', securityType: 'ETF', commonShare: 'false' },
     ],
     [createStockAllCommand, ['--market', 'NASDAQ'], '/api/v1/stocks/all', { market: 'NASDAQ' }],
+    [createStockAllCommand, ['--market', 'kospi', '--common-share'], '/api/v1/stocks/all', { market: 'KOSPI', commonShare: 'true' }],
     [
       createStockTradingTrendCommand,
       ['short-selling', '005930', '--count', '30', '--until', '2026-09-30'],

@@ -19,8 +19,10 @@ export function createMarketInfoCommand(deps: ApiCommandDeps = defaultApiCommand
     .option('--date-time <time>', 'rate at this time (e.g. 2026-09-01T09:30:00+09:00)', parseDateTime);
   addOutputOptions(exchangeRate).action((options: ExchangeRateOptions) =>
     printGet(
-      '/api/v1/exchange-rate',
-      { baseCurrency: options.base, quoteCurrency: options.quote, dateTime: options.dateTime },
+      {
+        path: '/api/v1/exchange-rate',
+        query: { baseCurrency: options.base, quoteCurrency: options.quote, dateTime: options.dateTime },
+      },
       options,
       deps,
     ),
@@ -31,7 +33,7 @@ export function createMarketInfoCommand(deps: ApiCommandDeps = defaultApiCommand
       .description(description)
       .option('--date <date>', 'day to show (default: today)', parseDate);
     return addOutputOptions(command).action((options: OutputOptions & { date?: string }) =>
-      printGet(`/api/v1/market-calendar/${country}`, { date: options.date }, options, deps),
+      printGet({ path: `/api/v1/market-calendar/${country}`, query: { date: options.date } }, options, deps),
     );
   };
 

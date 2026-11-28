@@ -7,7 +7,7 @@ import {
   type AccountOption,
   type AccountScopedDeps,
 } from './account-option.js';
-import { printApiResult } from './api-command.js';
+import { printGet } from './api-command.js';
 
 interface AssetOptions extends OutputOptions, AccountOption {
   symbol?: string;
@@ -18,9 +18,8 @@ export function createAssetCommand(deps: AccountScopedDeps = defaultAccountScope
     new Command('asset').description('Show stock holdings of an account'),
   ).option('-s, --symbol <symbol>', 'only this symbol (e.g. 005930, AAPL)');
   return addOutputOptions(asset).action((options: AssetOptions) =>
-    printApiResult(
+    printGet(
       {
-        method: 'GET',
         path: '/api/v1/holdings',
         query: { symbol: options.symbol },
         headers: accountHeader(options, deps),

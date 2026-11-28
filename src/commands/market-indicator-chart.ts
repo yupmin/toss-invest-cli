@@ -22,8 +22,10 @@ export function createMarketIndicatorChartCommand(
     .option('--before <time>', 'latest candle, or nextBefore of the previous page', parseDateTime);
   return addOutputOptions(command).action((symbol: string, options: Options) =>
     printGet(
-      `/api/v1/market-indicators/${encodeURIComponent(symbol)}/candles`,
-      { interval: options.interval, count: options.count, before: options.before },
+      {
+        path: `/api/v1/market-indicators/${encodeURIComponent(symbol)}/candles`,
+        query: { interval: options.interval, count: options.count, before: options.before },
+      },
       options,
       deps,
     ),

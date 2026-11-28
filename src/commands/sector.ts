@@ -8,7 +8,7 @@ type CountryOptions = OutputOptions & { marketCountry: string };
 
 export function createSectorCommand(deps: ApiCommandDeps = defaultApiCommandDeps): Command {
   const list = new Command('list').description('List the sectors with their sectorId and depth');
-  addOutputOptions(list).action((options: OutputOptions) => printGet('/api/v1/sectors', {}, options, deps));
+  addOutputOptions(list).action((options: OutputOptions) => printGet({ path: '/api/v1/sectors' }, options, deps));
 
   const ofSector = (name: string, suffix: string, description: string) => {
     const command = new Command(name)
@@ -17,8 +17,10 @@ export function createSectorCommand(deps: ApiCommandDeps = defaultApiCommandDeps
       .requiredOption('--market-country <country>', 'KR or US', enumParser(MARKET_COUNTRIES));
     return addOutputOptions(command).action((sectorId: string, options: CountryOptions) =>
       printGet(
-        `/api/v1/sectors/${encodeURIComponent(sectorId)}${suffix}`,
-        { marketCountry: options.marketCountry },
+        {
+          path: `/api/v1/sectors/${encodeURIComponent(sectorId)}${suffix}`,
+          query: { marketCountry: options.marketCountry },
+        },
         options,
         deps,
       ),

@@ -32,13 +32,15 @@ export function createRankingCommand(deps: ApiCommandDeps = defaultApiCommandDep
     .option('--count <n>', 'stocks, 1-100 (server default 100)', countParser(100));
   addOutputOptions(stocks).action((options: StocksOptions) =>
     printGet(
-      '/api/v1/rankings',
       {
-        type: options.type,
-        marketCountry: options.marketCountry,
-        duration: options.duration,
-        excludeInvestmentCaution: options.excludeInvestmentCaution ? 'true' : undefined,
-        count: options.count,
+        path: '/api/v1/rankings',
+        query: {
+          type: options.type,
+          marketCountry: options.marketCountry,
+          duration: options.duration,
+          excludeInvestmentCaution: options.excludeInvestmentCaution,
+          count: options.count,
+        },
       },
       options,
       deps,
@@ -49,7 +51,7 @@ export function createRankingCommand(deps: ApiCommandDeps = defaultApiCommandDep
     .description('Rank KR stocks by net buying and selling of each investor type')
     .option('--count <n>', 'stocks, 1-100 (server default 100)', countParser(100));
   addOutputOptions(investorTrading).action((options: OutputOptions & { count?: number }) =>
-    printGet('/api/v1/rankings/investor-trading', { count: options.count }, options, deps),
+    printGet({ path: '/api/v1/rankings/investor-trading', query: { count: options.count } }, options, deps),
   );
 
   return new Command('ranking')

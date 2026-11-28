@@ -7,7 +7,7 @@ import {
   type AccountOption,
   type AccountScopedDeps,
 } from './account-option.js';
-import { printApiResult } from './api-command.js';
+import { printGet } from './api-command.js';
 import { parseDate, parseLimit } from './options.js';
 
 export const TRANSACTION_TYPES = [
@@ -55,9 +55,8 @@ export function createTransactionCommand(
     .option('--cursor <cursor>', 'nextCursor of the previous page')
     .option('--limit <n>', 'page size, 1-100 (server default 20)', parseLimit);
   return addOutputOptions(transaction).action((options: TransactionOptions) =>
-    printApiResult(
+    printGet(
       {
-        method: 'GET',
         path: '/api/v1/transactions',
         query: {
           transactionTypes: options.types,

@@ -23,13 +23,15 @@ export function createMarketDataChartCommand(deps: ApiCommandDeps = defaultApiCo
     .option('--no-adjusted', 'prices not adjusted for splits and dividends');
   return addOutputOptions(command).action((options: Options) =>
     printGet(
-      '/api/v1/candles',
       {
-        symbol: options.symbol,
-        interval: options.interval,
-        count: options.count,
-        before: options.before,
-        adjusted: options.adjusted ? undefined : 'false',
+        path: '/api/v1/candles',
+        query: {
+          symbol: options.symbol,
+          interval: options.interval,
+          count: options.count,
+          before: options.before,
+          adjusted: options.adjusted ? undefined : 'false',
+        },
       },
       options,
       deps,

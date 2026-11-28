@@ -13,7 +13,7 @@ type RequestBody =
 export type ApiRequest = {
   method: HttpMethod;
   path: string;
-  query?: Record<string, string | number | undefined>;
+  query?: Record<string, string | number | boolean | undefined>;
   headers?: Record<string, string>;
 } & RequestBody;
 

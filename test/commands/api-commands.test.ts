@@ -50,10 +50,9 @@ async function run(
       http: http.deps,
     }),
     isTTY: () => isTTY,
-    timeZone: () => timeZone,
+    outputTimeZone: () => timeZone,
     cwd: () => stateDir,
     defaultAccount: () => defaultAccount,
-    // Records the offered choices and picks the last one.
     select: <T>(_message: string, choices: Choice<T>[]) => {
       picks.push(choices);
       const last = choices.at(-1);

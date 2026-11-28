@@ -57,7 +57,6 @@ function wallClock(epochMs: number, timeZone: string): WallClock {
   return parts as unknown as WallClock;
 }
 
-/** How far `timeZone`'s wall clock is ahead of UTC at `epochMs`. */
 function offsetMs(epochMs: number, timeZone: string): number {
   const wall = wallClock(epochMs, timeZone);
   const asUtc = Date.UTC(
@@ -78,7 +77,6 @@ function formatOffset(offset: number): string {
   return `${offset < 0 ? '-' : '+'}${hh}:${mm}`;
 }
 
-/** ISO 8601 with the zone's offset, e.g. `2026-09-30T17:30:00-04:00`. */
 export function formatIso(epochMs: number, timeZone: string): string {
   const wall = wallClock(epochMs, timeZone);
   const ms = ((epochMs % 1000) + 1000) % 1000;
@@ -91,10 +89,6 @@ export function formatIso(epochMs: number, timeZone: string): string {
 
 const ISO_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
 
-/**
- * Rewrites every ISO 8601 date-time string in an API result into `timeZone`.
- * Calendar dates (`YYYY-MM-DD`) name a day, not an instant, so they stay.
- */
 export function localizeDateTimes(value: unknown, timeZone: string): unknown {
   if (typeof value === 'string') {
     return ISO_DATE_TIME.test(value) ? formatIso(Date.parse(value), timeZone) : value;

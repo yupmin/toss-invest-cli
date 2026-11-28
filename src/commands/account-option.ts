@@ -2,7 +2,6 @@ import { InvalidArgumentError, type Command } from 'commander';
 import { ENV_KEYS, loadDefaultAccount } from '../config/env.js';
 import { defaultApiCommandDeps, type ApiCommandDeps } from './api-command.js';
 
-/** Deps of a command that acts on one account (`X-Tossinvest-Account`). */
 export interface AccountScopedDeps extends ApiCommandDeps {
   defaultAccount: () => string | undefined;
 }
@@ -32,7 +31,6 @@ export function addAccountOption(command: Command): Command {
   );
 }
 
-/** The account header: `--account` wins, else the saved default account. */
 export function accountHeader(
   options: AccountOption,
   deps: AccountScopedDeps,

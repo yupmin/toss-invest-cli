@@ -3,7 +3,6 @@ import { InvalidArgumentError, Option, type Command } from 'commander';
 export const FORMATS = ['table', 'json', 'csv'] as const;
 export type Format = (typeof FORMATS)[number];
 
-/** A terminal gets a table; a pipe or file gets JSON. */
 export function defaultFormat(isTTY: boolean): Format {
   return isTTY ? 'table' : 'json';
 }
@@ -20,7 +19,6 @@ function parseColumns(value: string): string[] {
   return names;
 }
 
-/** Adds `--format`, `--json-path` and `--columns` to an API command. */
 export function addOutputOptions(command: Command): Command {
   return command
     .addOption(
@@ -36,7 +34,6 @@ type Row = Record<string, unknown>;
 
 const PATH_STEP = /\.([^.[\]]+)|\[(\d+)\]/gy;
 
-/** Resolves a JSONPath subset, `$` followed by `.key` and `[index]` steps, against the result. */
 export function selectPath(result: unknown, path: string): unknown {
   if (!path.startsWith('$')) throw new Error(`JSON path must start with $: ${path}`);
   let node = result;
@@ -58,7 +55,6 @@ function isRecord(value: unknown): value is Row {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** An array is one row per element, an object is one row, anything else is a `value` row. */
 function toRows(result: unknown): Row[] {
   const items = Array.isArray(result) ? (result as unknown[]) : [result];
   return items.map((item) => (isRecord(item) ? item : { value: item }));
@@ -73,7 +69,6 @@ function pick(value: unknown, columns: string[]): unknown {
   return Object.fromEntries(columns.filter((column) => column in value).map((column) => [column, value[column]]));
 }
 
-/** Nested objects and arrays do not fit a cell, so they show as `[object]`. */
 function cell(value: unknown): string {
   if (typeof value === 'object' && value !== null) return '[object]';
   if (typeof value === 'string') return value;
@@ -83,12 +78,11 @@ function cell(value: unknown): string {
   return '';
 }
 
-const WIDE = /[ᄀ-ᅟ⺀-꓏가-힣豈-﫿︰-﹏＀-｠￠-￦]/u;
+const DOUBLE_WIDTH_CHAR = /[ᄀ-ᅟ⺀-꓏가-힣豈-﫿︰-﹏＀-｠￠-￦]/u;
 
-/** Terminal columns a string takes up. Hangul and CJK characters take two. */
 function displayWidth(text: string): number {
   let width = 0;
-  for (const char of text) width += WIDE.test(char) ? 2 : 1;
+  for (const char of text) width += DOUBLE_WIDTH_CHAR.test(char) ? 2 : 1;
   return width;
 }
 
@@ -138,7 +132,6 @@ export function render(result: unknown, format: Format, columns?: string[]): str
   }
 }
 
-/** Applies `--json-path`, then renders with `--format` (or the TTY default) and `--columns`. */
 export function formatResult(result: unknown, options: OutputOptions, isTTY: boolean): string {
   const node = options.jsonPath === undefined ? result : selectPath(result, options.jsonPath);
   return render(node, options.format ?? defaultFormat(isTTY), options.columns);

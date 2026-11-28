@@ -5,7 +5,6 @@ import { ENV_KEYS, writeEnv } from '../config/env.js';
 import { addOutputOptions, type OutputOptions } from '../output/format.js';
 import { defaultApiCommandDeps, printApiResult, type ApiCommandDeps } from './api-command.js';
 
-/** An item of `GET /api/v1/accounts`. */
 export interface Account {
   accountNo: string;
   accountSeq: number;

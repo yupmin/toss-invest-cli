@@ -13,7 +13,7 @@ The API works in KST. Calendar-date parameters such as `transaction --from` are 
   - ICU leaves out `UTC`, so the CLI adds it. It also adds the system zone in case ICU lists it under another name.
   - The system zone is `Intl.DateTimeFormat().resolvedOptions().timeZone`, which honors `TZ`.
 - `config init` offers the list with the system zone preselected and saves the choice as `TOSS_INVEST_TIMEZONE` in `.env`.
-- When `TOSS_INVEST_TIMEZONE` is unset, the system zone is used. A value that is not an IANA zone fails the command with a hint to rerun `config init`.
+- When `TOSS_INVEST_TIMEZONE` is unset, the system zone is used. A value that is not an IANA zone fails API commands with a hint to rerun `config init`. `config show` prints the value as it is.
 - Output: every ISO 8601 date-time string in `$.result` (with `Z` or an offset) is rewritten in the zone as `YYYY-MM-DDTHH:mm:ss[.sss]±HH:MM`, in every format. Calendar dates (`YYYY-MM-DD`) name a day, not an instant, and stay as the API sent them.
 - Input: calendar-date options such as `transaction --from/--to` are KST dates, as in the API, and pass through unchanged.
 

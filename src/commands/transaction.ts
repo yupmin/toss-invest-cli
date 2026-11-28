@@ -9,7 +9,6 @@ import {
 } from './account-option.js';
 import { printApiResult } from './api-command.js';
 
-/** `transactionTypes` values of `GET /api/v1/transactions`. */
 export const TRANSACTION_TYPES = [
   'BUY',
   'SELL',

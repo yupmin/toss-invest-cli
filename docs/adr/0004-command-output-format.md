@@ -5,11 +5,38 @@
 
 ## Context
 
-API commands such as `account` and `asset` return `{ "result": ... }`. People read the output in a terminal, and scripts read it from a pipe. `config`, `auth` and `check-version` print their own messages and are out of scope.
+API commands such as `account` and `asset` return `{ "result": ... }`. People read the output in a terminal, and scripts read it from a pipe. `config`, `auth`, `check-version` and `account --select-default-account` print their own messages and are out of scope.
 
 ## Decision
 
 - An API command is named after its endpoint's Rate Limits Group, in kebab case: `ACCOUNT` is `account`, `MARKET_DATA` is `market-data`, and `CONDITIONAL_ORDER_HISTORY` is `conditional-order-history`. The group is at the end of each operation's description in `spec/openapi.json`. The [Rate Limits table](https://developers.tossinvest.com/docs#heading-rate-limits) lists them all.
+
+| Rate Limits Group | Command | Requests per second |
+| --- | --- | --- |
+| `AUTH` | `auth` | 5 |
+| `ACCOUNT` | `account` | 1 |
+| `ASSET` | `asset` | 5 |
+| `TRANSACTION` | `transaction` | 5 |
+| `STOCK` | `stock` | 5 |
+| `STOCK_ALL` | `stock-all` | 1 |
+| `STOCK_TRADING_TREND` | `stock-trading-trend` | 10 |
+| `MARKET_INFO` | `market-info` | 3 |
+| `MARKET_DATA` | `market-data` | 15 |
+| `MARKET_DATA_CHART` | `market-data-chart` | 20 |
+| `RANKING` | `ranking` | 5 |
+| `MARKET_INDICATOR_PRICE` | `market-indicator-price` | 10 |
+| `MARKET_INDICATOR` | `market-indicator` | 10 |
+| `MARKET_INDICATOR_CHART` | `market-indicator-chart` | 5 |
+| `SECTOR` | `sector` | 5 |
+| `SECTOR_RANKING` | `sector-ranking` | 5 |
+| `ORDER` | `order` | 10 (09:00-09:10 KST: 10) |
+| `ORDER_HISTORY` | `order-history` | 5 |
+| `ORDER_INFO` | `order-info` | 6 (09:00-09:10 KST: 3) |
+| `CONDITIONAL_ORDER` | `conditional-order` | 5 |
+| `CONDITIONAL_ORDER_HISTORY` | `conditional-order-history` | 10 |
+
+The limits can change without notice. `X-RateLimit-Limit` in each response has the current one.
+
 - An API command prints only `$.result`.
 - `--json-path` selects a node of the result first, such as `$.items` or `$.items[0]`. Only `$`, `.key` and `[index]` are supported. A missing node is an error.
 - `--columns a,b` keeps only those columns, in that order, in every format.

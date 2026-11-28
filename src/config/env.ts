@@ -42,7 +42,6 @@ function quote(key: string, value: string): string {
   throw new Error(`Cannot serialize value of ${key}`);
 }
 
-/** Sets `values` in `<dir>/.env`, keeping its other keys. The file ends up mode 0600. */
 export function writeEnv(dir: string, values: Record<string, string>): string {
   for (const [key, value] of Object.entries(values)) {
     const result = validateValue(value);
@@ -98,14 +97,12 @@ export function loadCredentials(dir: string): Credentials {
   return { clientId, clientSecret };
 }
 
-/** The default accountSeq from `<dir>/.env` or the process environment, if set. */
 export function loadDefaultAccount(dir: string): string | undefined {
   loadEnvFile(dir);
   const value = process.env[ENV_KEYS.defaultAccount];
   return value === '' ? undefined : value;
 }
 
-/** `TOSS_INVEST_TIMEZONE` from `<dir>/.env` or the environment, else the system zone. */
 export function loadTimeZone(dir: string): string {
   loadEnvFile(dir);
   const value = process.env[ENV_KEYS.timeZone];

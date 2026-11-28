@@ -1,5 +1,6 @@
 import { confirm } from '@inquirer/prompts';
 import type { Command } from 'commander';
+import { ENV_KEYS, loadReadOnly } from '../config/env.js';
 import type { ApiRequest } from '../http/send.js';
 import { addOutputOptions, type OutputOptions } from '../output/format.js';
 import { defaultAccountScopedDeps, type AccountOption, type AccountScopedDeps } from './account-option.js';
@@ -10,6 +11,7 @@ export const ORDER_TYPES = ['LIMIT', 'MARKET'] as const;
 
 export interface MutationDeps extends AccountScopedDeps {
   confirm: (message: string) => Promise<boolean>;
+  readOnly: () => boolean;
 }
 
 export const defaultMutationDeps: MutationDeps = {
@@ -20,6 +22,7 @@ export const defaultMutationDeps: MutationDeps = {
     }
     return confirm({ message, default: false });
   },
+  readOnly: () => loadReadOnly(process.cwd()),
 };
 
 export interface MutationOptions extends OutputOptions, AccountOption {
@@ -43,6 +46,11 @@ export async function sendConfirmed(
   options: MutationOptions,
   deps: MutationDeps,
 ): Promise<void> {
+  if (deps.readOnly()) {
+    throw new Error(
+      `Refused: read-only mode (${ENV_KEYS.readOnly} is not 0). Run \`toss-invest-cli config set read-only 0\` to allow orders.`,
+    );
+  }
   const account = request.headers['X-Tossinvest-Account'] ?? '';
   if (options.yes !== true && !(await deps.confirm(`${summary} on accountSeq ${account}. Send?`))) {
     console.log('Not sent.');

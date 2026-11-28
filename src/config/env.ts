@@ -10,7 +10,28 @@ export const ENV_KEYS = {
   clientSecret: `${ENV_PREFIX}CLIENT_SECRET`,
   defaultAccount: `${ENV_PREFIX}DEFAULT_ACCOUNT`,
   timeZone: `${ENV_PREFIX}TIMEZONE`,
+  readOnly: `${ENV_PREFIX}READ_ONLY`,
 } as const;
+
+type Check = (value: string) => true | string;
+
+/** Keys that `config set` and `config unset` change, by their command-line name. */
+export const SETTINGS = {
+  'default-account': {
+    key: ENV_KEYS.defaultAccount,
+    check: (value) => /^[1-9]\d*$/.test(value) || 'must be a positive integer (accountSeq from `account`)',
+  },
+  'read-only': {
+    key: ENV_KEYS.readOnly,
+    check: (value) => value === '0' || value === '1' || 'must be 1 (refuse orders) or 0 (allow orders)',
+  },
+  timezone: {
+    key: ENV_KEYS.timeZone,
+    check: (value) => isTimeZone(value) || 'must be an IANA time zone such as Asia/Seoul',
+  },
+} as const satisfies Record<string, { key: string; check: Check }>;
+
+export type SettingName = keyof typeof SETTINGS;
 
 const CREDENTIAL_FIELDS = ['clientId', 'clientSecret'] as const;
 
@@ -42,8 +63,10 @@ function quote(key: string, value: string): string {
   throw new Error(`Cannot serialize value of ${key}`);
 }
 
-export function writeEnv(dir: string, values: Record<string, string>): string {
+/** Sets each key in `<dir>/.env`, or removes it when its value is `undefined`. */
+export function writeEnv(dir: string, values: Record<string, string | undefined>): string {
   for (const [key, value] of Object.entries(values)) {
+    if (value === undefined) continue;
     const result = validateValue(value);
     if (result !== true) throw new Error(`${key}: ${result}`);
   }
@@ -111,4 +134,10 @@ export function loadTimeZone(dir: string): string {
     throw new Error(`${ENV_KEYS.timeZone} is not an IANA time zone: '${value}'. Run \`toss-invest-cli config init\`.`);
   }
   return value;
+}
+
+/** Read-only unless `TOSS_INVEST_READ_ONLY` is exactly `0`. */
+export function loadReadOnly(dir: string): boolean {
+  loadEnvFile(dir);
+  return process.env[ENV_KEYS.readOnly] !== '0';
 }

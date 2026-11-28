@@ -19,6 +19,7 @@ let defaultAccount: string | undefined;
 let timeZone: string;
 let picks: (Choice<unknown>[])[];
 let confirmAnswer: boolean;
+let readOnly: boolean;
 let prompts: string[];
 
 beforeEach(async () => {
@@ -27,6 +28,7 @@ beforeEach(async () => {
   timeZone = 'Asia/Seoul';
   picks = [];
   confirmAnswer = true;
+  readOnly = false;
   prompts = [];
 });
 
@@ -76,6 +78,7 @@ async function run(
       prompts.push(message);
       return Promise.resolve(confirmAnswer);
     },
+    readOnly: () => readOnly,
   });
   throwInsteadOfExit(command);
   await command.parseAsync(args, { from: 'user' });
@@ -511,6 +514,29 @@ describe('conditional-order', () => {
       await expect(run(createConditionalOrderCommand, [...base, ...args], created)).rejects.toThrow(message);
     }
     expect(prompts).toEqual([]);
+  });
+});
+
+describe('read-only mode', () => {
+  it('refuses every order mutation before asking or calling the API', async () => {
+    readOnly = true;
+    const attempts = [
+      [createOrderCommand, ['create', '-a', '1', '-s', 'AAPL', '--side', 'buy', '--order-type', 'market', '-q', '1']],
+      [createOrderCommand, ['modify', 'o-1', '-a', '1', '--order-type', 'limit', '-p', '1']],
+      [createOrderCommand, ['cancel', 'o-1', '-a', '1', '-y']],
+      [createConditionalOrderCommand, ['cancel', 'c-1', '-a', '1', '-y']],
+    ] as const;
+    for (const [create, args] of attempts) {
+      await expect(run(create, [...args], { result: {} })).rejects.toThrow('config set read-only 0');
+    }
+    expect(prompts).toEqual([]);
+  });
+
+  it('still allows reads', async () => {
+    readOnly = true;
+    const { apiCalls } = await run(createOrderHistoryCommand, ['get', 'o-1', '-a', '1'], { result: {} });
+
+    expect(apiCalls).toHaveLength(1);
   });
 });
 

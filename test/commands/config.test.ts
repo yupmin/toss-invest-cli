@@ -57,13 +57,15 @@ async function run(args: string[], answers: string[] = [], zone?: string) {
   const log = vi.spyOn(console, 'log').mockClear().mockImplementation(() => undefined);
   const warn = vi.spyOn(console, 'warn').mockClear().mockImplementation(() => undefined);
   const prompts = fakePrompts(answers, zone);
-  await createConfigCommand({
+  const command = createConfigCommand({
     cwd: () => dir,
     prompt: prompts.prompt,
     systemTimeZone: () => 'Asia/Seoul',
-  })
-    .exitOverride()
-    .parseAsync(args, { from: 'user' });
+  });
+  for (const each of [command, ...command.commands]) {
+    each.exitOverride().configureOutput({ writeErr: () => undefined });
+  }
+  await command.parseAsync(args, { from: 'user' });
   return {
     out: log.mock.calls.map((call) => String(call[0])),
     err: warn.mock.calls.map((call) => String(call[0])),
@@ -124,6 +126,7 @@ describe('config show', () => {
       'TOSS_INVEST_CLIENT_ID: my-id',
       'TOSS_INVEST_CLIENT_SECRET: ******ret-1234',
       'TOSS_INVEST_DEFAULT_ACCOUNT: (not set)',
+      'TOSS_INVEST_READ_ONLY: (not set), orders refused',
       'TOSS_INVEST_TIMEZONE: Asia/Seoul',
     ]);
   });
@@ -137,6 +140,7 @@ describe('config show', () => {
       'TOSS_INVEST_CLIENT_ID: my-id',
       'TOSS_INVEST_CLIENT_SECRET: ****',
       'TOSS_INVEST_DEFAULT_ACCOUNT: (not set)',
+      'TOSS_INVEST_READ_ONLY: (not set), orders refused',
       'TOSS_INVEST_TIMEZONE: Asia/Seoul',
     ]);
   });
@@ -149,6 +153,7 @@ describe('config show', () => {
       'TOSS_INVEST_CLIENT_ID: (not set)',
       'TOSS_INVEST_CLIENT_SECRET: (not set)',
       'TOSS_INVEST_DEFAULT_ACCOUNT: (not set)',
+      'TOSS_INVEST_READ_ONLY: (not set), orders refused',
       'TOSS_INVEST_TIMEZONE: (not set), using system Asia/Seoul',
     ]);
   });
@@ -158,6 +163,7 @@ describe('config show', () => {
     process.env[ENV_KEYS.clientSecret] = 'env-secret-9876';
     process.env[ENV_KEYS.defaultAccount] = '3';
     process.env[ENV_KEYS.timeZone] = 'UTC';
+    process.env[ENV_KEYS.readOnly] = '0';
 
     const result = await run(['show']);
 
@@ -166,7 +172,48 @@ describe('config show', () => {
       'TOSS_INVEST_CLIENT_ID: env-id',
       'TOSS_INVEST_CLIENT_SECRET: *******ret-9876',
       'TOSS_INVEST_DEFAULT_ACCOUNT: 3',
+      'TOSS_INVEST_READ_ONLY: 0',
       'TOSS_INVEST_TIMEZONE: UTC',
     ]);
+  });
+});
+
+describe('config set and unset', () => {
+  const env = () => readFile(join(dir, '.env'), 'utf8');
+
+  it('saves and removes each setting, keeping other keys', async () => {
+    await writeFile(join(dir, '.env'), "TOSS_INVEST_CLIENT_ID='my-id'\n");
+
+    const set = await run(['set', 'default-account', '2']);
+    await run(['set', 'read-only', '0']);
+    await run(['set', 'timezone', 'America/New_York']);
+
+    expect(set.out).toEqual([`Saved TOSS_INVEST_DEFAULT_ACCOUNT=2 to ${join(dir, '.env')}`]);
+    expect(await env()).toBe(
+      "TOSS_INVEST_CLIENT_ID='my-id'\nTOSS_INVEST_DEFAULT_ACCOUNT='2'\n" +
+        "TOSS_INVEST_READ_ONLY='0'\nTOSS_INVEST_TIMEZONE='America/New_York'\n",
+    );
+    expect((await stat(join(dir, '.env'))).mode & 0o777).toBe(0o600);
+
+    const unset = await run(['unset', 'read-only']);
+    await run(['unset', 'timezone']);
+    await run(['unset', 'timezone']);
+
+    expect(unset.out).toEqual([`Removed TOSS_INVEST_READ_ONLY from ${join(dir, '.env')}`]);
+    expect(await env()).toBe("TOSS_INVEST_CLIENT_ID='my-id'\nTOSS_INVEST_DEFAULT_ACCOUNT='2'\n");
+  });
+
+  it('rejects an unknown name or an invalid value without writing', async () => {
+    const bad = [
+      [['set', 'client-secret', 'x'], 'Allowed choices are default-account, read-only, timezone'],
+      [['set', 'default-account', '0'], 'positive integer'],
+      [['set', 'read-only', 'true'], 'must be 1'],
+      [['set', 'timezone', 'Mars/Base'], 'IANA time zone'],
+      [['unset', 'client-id'], 'Allowed choices'],
+    ] as const;
+    for (const [args, message] of bad) {
+      await expect(run([...args])).rejects.toThrow(message);
+    }
+    await expect(env()).rejects.toThrow('ENOENT');
   });
 });

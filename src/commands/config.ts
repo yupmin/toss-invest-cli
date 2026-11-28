@@ -1,10 +1,12 @@
 import { input, password, select } from '@inquirer/prompts';
-import { Command } from 'commander';
+import { Argument, Command, InvalidArgumentError } from 'commander';
 import {
   ENV_KEYS,
   loadEnvFile,
   maskSecret,
+  SETTINGS,
   validateValue,
+  type SettingName,
   writeEnv,
 } from '../config/env.js';
 import { systemTimeZone, timeZoneChoices } from '../time/timezone.js';
@@ -33,6 +35,10 @@ const defaultDeps: ConfigDeps = {
 };
 
 const NOT_SET = '(not set)';
+
+function settingArgument(): Argument {
+  return new Argument('<name>', 'setting to change').choices(Object.keys(SETTINGS));
+}
 
 export function createConfigCommand(deps: ConfigDeps = defaultDeps): Command {
   const config = new Command('config').description(
@@ -77,10 +83,35 @@ export function createConfigCommand(deps: ConfigDeps = defaultDeps): Command {
         `${ENV_KEYS.clientSecret}: ${clientSecret === undefined ? NOT_SET : maskSecret(clientSecret)}`,
       );
       console.log(`${ENV_KEYS.defaultAccount}: ${process.env[ENV_KEYS.defaultAccount] ?? NOT_SET}`);
+      const readOnly = process.env[ENV_KEYS.readOnly];
+      console.log(`${ENV_KEYS.readOnly}: ${readOnly ?? `${NOT_SET}, orders refused`}`);
       const timeZone = process.env[ENV_KEYS.timeZone];
       console.log(
         `${ENV_KEYS.timeZone}: ${timeZone ?? `${NOT_SET}, using system ${deps.systemTimeZone()}`}`,
       );
+    });
+
+  config
+    .command('set')
+    .description('Save one setting to ./.env')
+    .addArgument(settingArgument())
+    .argument('<value>', 'accountSeq for default-account, 1 or 0 for read-only, IANA zone for timezone')
+    .action((name: SettingName, value: string) => {
+      const { key, check } = SETTINGS[name];
+      const result = check(value);
+      if (result !== true) throw new InvalidArgumentError(`${name} ${result}.`);
+      const path = writeEnv(deps.cwd(), { [key]: value });
+      console.log(`Saved ${key}=${value} to ${path}`);
+    });
+
+  config
+    .command('unset')
+    .description('Remove one setting from ./.env')
+    .addArgument(settingArgument())
+    .action((name: SettingName) => {
+      const { key } = SETTINGS[name];
+      const path = writeEnv(deps.cwd(), { [key]: undefined });
+      console.log(`Removed ${key} from ${path}`);
     });
 
   return config;

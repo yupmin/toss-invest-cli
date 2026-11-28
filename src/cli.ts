@@ -5,6 +5,8 @@ import { createAccountCommand } from './commands/account.js';
 import { createAssetCommand } from './commands/asset.js';
 import { createAuthCommand } from './commands/auth.js';
 import { createCheckVersionCommand } from './commands/check-version.js';
+import { createConditionalOrderCommand } from './commands/conditional-order.js';
+import { createConditionalOrderHistoryCommand } from './commands/conditional-order-history.js';
 import { createConfigCommand } from './commands/config.js';
 import { createHelloCommand } from './commands/hello.js';
 import { createOrderCommand } from './commands/order.js';
@@ -34,6 +36,8 @@ program.addCommand(createTransactionCommand());
 program.addCommand(createOrderCommand());
 program.addCommand(createOrderHistoryCommand());
 program.addCommand(createOrderInfoCommand());
+program.addCommand(createConditionalOrderCommand());
+program.addCommand(createConditionalOrderHistoryCommand());
 
 try {
   await program.parseAsync();

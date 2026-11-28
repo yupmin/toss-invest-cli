@@ -25,6 +25,12 @@ export async function printApiResult(
   options: OutputOptions,
   deps: ApiCommandDeps,
 ): Promise<void> {
-  const { result } = await callApi<ApiResponse>(request, deps.context());
-  console.log(formatResult(localizeDateTimes(result, deps.outputTimeZone()), options, deps.isTTY()));
+  const response = await callApi<ApiResponse | undefined>(request, deps.context());
+  if (response === undefined) {
+    console.error('Done.');
+    return;
+  }
+  console.log(
+    formatResult(localizeDateTimes(response.result, deps.outputTimeZone()), options, deps.isTTY()),
+  );
 }

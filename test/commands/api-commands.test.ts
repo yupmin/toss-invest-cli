@@ -5,7 +5,10 @@ import type { Command } from 'commander';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAccountCommand, type AccountDeps, type Choice } from '../../src/commands/account.js';
 import { createAssetCommand } from '../../src/commands/asset.js';
-import { createOrderCommand, type OrderDeps } from '../../src/commands/order.js';
+import { createConditionalOrderCommand } from '../../src/commands/conditional-order.js';
+import { createConditionalOrderHistoryCommand } from '../../src/commands/conditional-order-history.js';
+import type { MutationDeps } from '../../src/commands/mutation.js';
+import { createOrderCommand } from '../../src/commands/order.js';
 import { createOrderHistoryCommand } from '../../src/commands/order-history.js';
 import { createOrderInfoCommand } from '../../src/commands/order-info.js';
 import { createTransactionCommand } from '../../src/commands/transaction.js';
@@ -39,7 +42,7 @@ function throwInsteadOfExit(command: Command): void {
 }
 
 async function run(
-  create: (deps: AccountDeps & OrderDeps) => Command,
+  create: (deps: AccountDeps & MutationDeps) => Command,
   args: string[],
   body: unknown,
   isTTY = true,
@@ -51,7 +54,7 @@ async function run(
       return json(200, { access_token: 'tok-1', token_type: 'Bearer', expires_in: 86400 });
     }
     apiCalls.push(request);
-    return json(200, body);
+    return body === undefined ? new Response(null, { status: 204 }) : json(200, body);
   });
   const command = create({
     context: () => ({
@@ -355,7 +358,7 @@ describe('order', () => {
   it('asks before placing an order and sends the body', async () => {
     const { out, apiCalls } = await run(
       createOrderCommand,
-      ['create', '-a', '1', '-s', '005930', '--side', 'buy', '--type', 'limit', '-q', '10', '-p', '70000', '--format', 'csv'],
+      ['create', '-a', '1', '-s', '005930', '--side', 'buy', '--order-type', 'limit', '-q', '10', '-p', '70000', '--format', 'csv'],
       created,
     );
 
@@ -384,7 +387,7 @@ describe('order', () => {
   it('skips the confirmation with --yes', async () => {
     const { apiCalls } = await run(
       createOrderCommand,
-      ['create', '-a', '1', '-s', 'AAPL', '--side', 'buy', '--type', 'market', '--amount', '100', '--yes'],
+      ['create', '-a', '1', '-s', 'AAPL', '--side', 'buy', '--order-type', 'market', '--amount', '100', '--yes'],
       created,
     );
 
@@ -400,7 +403,7 @@ describe('order', () => {
   it('modifies and cancels by orderId', async () => {
     const modify = await run(
       createOrderCommand,
-      ['modify', 'o-1', '-a', '1', '--type', 'limit', '-p', '71000', '-q', '15', '-y'],
+      ['modify', 'o-1', '-a', '1', '--order-type', 'limit', '-p', '71000', '-q', '15', '-y'],
       { result: { orderId: 'o-2' } },
     );
     const cancel = await run(createOrderCommand, ['cancel', 'o-2', '-a', '1', '-y'], {
@@ -420,16 +423,119 @@ describe('order', () => {
   it('rejects an inconsistent order before asking or calling the API', async () => {
     const base = ['create', '-a', '1', '-s', '005930', '--side', 'buy'];
     const bad = [
-      [['--type', 'limit', '-p', '70000'], 'exactly one of --quantity and --amount'],
-      [['--type', 'limit', '-q', '1', '--amount', '5', '-p', '1'], 'exactly one'],
-      [['--type', 'limit', '-q', '1'], '--price is required'],
-      [['--type', 'market', '-q', '1', '-p', '1'], '--price is not allowed'],
-      [['--type', 'stop', '-q', '1'], 'LIMIT, MARKET'],
-      [['--type', 'market', '-q', '-1'], 'must be a number'],
+      [['--order-type', 'limit', '-p', '70000'], 'exactly one of --quantity and --amount'],
+      [['--order-type', 'limit', '-q', '1', '--amount', '5', '-p', '1'], 'exactly one'],
+      [['--order-type', 'limit', '-q', '1'], '--price is required'],
+      [['--order-type', 'market', '-q', '1', '-p', '1'], '--price is not allowed'],
+      [['--order-type', 'stop', '-q', '1'], 'LIMIT, MARKET'],
+      [['--order-type', 'market', '-q', '-1'], 'must be a number'],
     ] as const;
     for (const [args, message] of bad) {
       await expect(run(createOrderCommand, [...base, ...args], created)).rejects.toThrow(message);
     }
     expect(prompts).toEqual([]);
+  });
+});
+
+describe('conditional-order', () => {
+  const created = { result: { conditionalOrderId: 'c-1', clientOrderId: null } };
+  const oco = [
+    '-a', '1', '--type', 'oco', '-q', '10', '--order-type', 'limit', '--expire-date', '2026-12-31',
+    '--first-side', 'sell', '--first-trigger', '80000', '--first-price', '79900',
+    '--second-side', 'sell', '--second-trigger', '60000', '--second-price', '59900',
+  ];
+
+  it('asks before creating and sends both conditions', async () => {
+    const { apiCalls } = await run(createConditionalOrderCommand, ['create', '-s', '005930', ...oco], created);
+
+    expect(prompts).toEqual([
+      'Conditional 005930 OCO LIMIT 10: SELL when 80000 at 79900, then SELL when 60000 at 59900, until 2026-12-31 on accountSeq 1. Send?',
+    ]);
+    expect(apiCalls[0]?.method).toBe('POST');
+    expect(apiCalls[0]?.url.pathname).toBe('/api/v1/conditional-orders');
+    expect(JSON.parse(apiCalls[0]?.body ?? '')).toEqual({
+      symbol: '005930',
+      type: 'OCO',
+      quantity: '10',
+      orderType: 'LIMIT',
+      expireDate: '2026-12-31',
+      first: { orderSide: 'SELL', triggerPrice: '80000', orderPrice: '79900' },
+      second: { orderSide: 'SELL', triggerPrice: '60000', orderPrice: '59900' },
+    });
+  });
+
+  it('sends a SINGLE market condition without second or prices', async () => {
+    const { apiCalls } = await run(
+      createConditionalOrderCommand,
+      ['create', '-a', '1', '-s', 'AAPL', '--type', 'single', '-q', '1', '--order-type', 'market',
+        '--expire-date', '2026-12-31', '--first-side', 'buy', '--first-trigger', '180', '-y'],
+      created,
+    );
+
+    expect(JSON.parse(apiCalls[0]?.body ?? '')).toEqual({
+      symbol: 'AAPL',
+      type: 'SINGLE',
+      quantity: '1',
+      orderType: 'MARKET',
+      expireDate: '2026-12-31',
+      first: { orderSide: 'BUY', triggerPrice: '180' },
+    });
+  });
+
+  it('modifies without a symbol and cancels with DELETE', async () => {
+    const modify = await run(createConditionalOrderCommand, ['modify', 'c-1', ...oco, '-y'], created);
+    const cancel = await run(createConditionalOrderCommand, ['cancel', 'c-1', '-a', '1', '-y'], undefined);
+
+    expect(modify.apiCalls[0]?.url.pathname).toBe('/api/v1/conditional-orders/c-1/modify');
+    expect(JSON.parse(modify.apiCalls[0]?.body ?? '')).not.toHaveProperty('symbol');
+    expect(cancel.apiCalls[0]?.method).toBe('DELETE');
+    expect(cancel.apiCalls[0]?.url.pathname).toBe('/api/v1/conditional-orders/c-1');
+    expect(cancel.out).toBe('');
+  });
+
+  it('rejects inconsistent conditions before asking or calling the API', async () => {
+    const base = ['create', '-a', '1', '-s', '005930', '-q', '1', '--expire-date', '2026-12-31'];
+    const single = ['--type', 'single', '--order-type', 'market', '--first-side', 'buy', '--first-trigger', '1'];
+    const bad = [
+      [['--type', 'single', '--order-type', 'market'], 'Give --first-side and --first-trigger'],
+      [['--type', 'single', '--order-type', 'market', '--first-side', 'buy'], 'Give both --first-side'],
+      [[...single, '--second-side', 'sell', '--second-trigger', '2'], 'no --second-* options'],
+      [['--type', 'oto', '--order-type', 'limit', '--first-side', 'buy', '--first-trigger', '1', '--first-price', '1'],
+        'needs --second-side'],
+      [['--type', 'single', '--order-type', 'limit', '--first-side', 'buy', '--first-trigger', '1'],
+        '--first-price is required'],
+      [[...single, '--first-price', '1'], '--first-price is not allowed'],
+      [['--type', 'bracket', '--order-type', 'market'], 'SINGLE, OCO, OTO'],
+    ] as const;
+    for (const [args, message] of bad) {
+      await expect(run(createConditionalOrderCommand, [...base, ...args], created)).rejects.toThrow(message);
+    }
+    expect(prompts).toEqual([]);
+  });
+});
+
+describe('conditional-order-history', () => {
+  it('lists with the status, symbol and page options', async () => {
+    const { apiCalls } = await run(
+      createConditionalOrderHistoryCommand,
+      ['list', '-a', '1', '--status', 'open', '-s', '005930', '--cursor', 'c-9', '--limit', '3'],
+      { result: { conditionalOrders: [], nextCursor: null, hasNext: false } },
+    );
+
+    expect(apiCalls[0]?.url.pathname).toBe('/api/v1/conditional-orders');
+    expect(Object.fromEntries(apiCalls[0]?.url.searchParams ?? [])).toEqual({
+      status: 'OPEN',
+      symbol: '005930',
+      cursor: 'c-9',
+      limit: '3',
+    });
+  });
+
+  it('gets one conditional order by id', async () => {
+    const { apiCalls } = await run(createConditionalOrderHistoryCommand, ['get', 'c-1', '-a', '1'], {
+      result: { conditionalOrderId: 'c-1' },
+    });
+
+    expect(apiCalls[0]?.url.pathname).toBe('/api/v1/conditional-orders/c-1');
   });
 });

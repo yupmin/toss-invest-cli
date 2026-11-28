@@ -37,10 +37,10 @@ API commands such as `account` and `asset` return `{ "result": ... }`. People re
 
 The limits can change without notice. `X-RateLimit-Limit` in each response has the current one.
 
-- A group with more than one API has one subcommand per API, named after the operation in kebab case without the group's noun: `order create|modify|cancel`, `order-history list|get` and `order-info buying-power|sellable-quantity|commissions`. A group with one API has no subcommand.
-- A path parameter, such as `orderId`, is a positional argument. Query parameters and body fields are options.
+- A group with more than one API has one subcommand per API, named after the operation in kebab case without the group's noun: `order create|modify|cancel`, `order-history list|get`, `order-info buying-power|sellable-quantity|commissions`, `conditional-order create|modify|cancel` and `conditional-order-history list|get`. A group with one API has no subcommand.
+- A path parameter, such as `orderId`, is a positional argument. Query parameters and body fields are options, named after the field in kebab case where that is clear: `orderType` is `--order-type` and `expireDate` is `--expire-date`.
 
-- An API command prints only `$.result`.
+- An API command prints only `$.result`. A response with no body, such as the 204 of `conditional-order cancel`, prints nothing to stdout and `Done.` to stderr.
 - `--json-path` selects a node of the result first, such as `$.items` or `$.items[0]`. Only `$`, `.key` and `[index]` are supported. A missing node is an error.
 - `--columns a,b` keeps only those columns, in that order, in every format.
 - `--format table|json|csv` picks the format. Without it, the CLI prints a table when stdout is a TTY and JSON otherwise.

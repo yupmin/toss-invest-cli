@@ -5,21 +5,25 @@
 
 ## Context
 
-`order create`, `order modify` and `order cancel` act on real money, and a sent order cannot be taken back. The CLI does not retry them after a 5xx (ADR 0002), but a typo in `--quantity` or `--price` still goes through.
+`order` and `conditional-order` (`create`, `modify` and `cancel`) act on real money, and a sent order cannot be taken back. The CLI does not retry them after a 5xx (ADR 0002), but a typo in `--quantity` or `--price` still goes through.
 
 ## Decision
 
-- Before sending, the three commands print one line, such as `BUY 10 005930 at LIMIT 70000 on accountSeq 1. Send?`, and wait for a yes. The default answer is no. On no, nothing is sent and the command prints `Not sent.`
+- Before sending, these commands print one line, such as `BUY 10 005930 at LIMIT 70000 on accountSeq 1. Send?`, and wait for a yes. The default answer is no. On no, nothing is sent and the command prints `Not sent.`
 - `--yes` skips the question, for scripts.
 - Without a terminal on stdin and without `--yes`, the command fails before calling the API.
-- Checks that need no server run before the question: exactly one of `--quantity` and `--amount`, `--price` with `LIMIT` and never with `MARKET`, and numbers in the API's decimal form. Everything else, such as tick size and trading hours, is left to the API.
+- Checks that need no server run before the question. Everything else, such as tick size, trading hours and which sides OCO and OTO allow, is left to the API.
+  - Numbers are in the API's decimal form.
+  - A limit price is given with `LIMIT` and never with `MARKET`: `--price` for `order`, `--first-price` and `--second-price` for `conditional-order`.
+  - `order create`: exactly one of `--quantity` and `--amount`.
+  - `conditional-order`: `--first-side` and `--first-trigger` always, and the `--second-*` options only for `OCO` and `OTO`.
 - `--confirm-high-value` is the API's own flag for orders of 100,000,000 KRW or more. `--yes` does not set it.
 - `--client-order-id` passes through. The CLI does not generate one.
 
 ## Consequences
 
 - A script must pass `--yes`, so a pipe never places an order by accident.
-- `order-history` and `order-info` only read, so they do not ask.
+- `order-history`, `order-info` and `conditional-order-history` only read, so they do not ask.
 
 ## Alternatives considered
 

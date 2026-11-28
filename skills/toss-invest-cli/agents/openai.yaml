@@ -1,0 +1,6 @@
+interface:
+  display_name: "토스증권 CLI"
+  short_description: "토스증권 계좌·보유 종목·시세를 조회하고, 명시적으로 승인한 주문만 실행합니다"
+  default_prompt: "toss-invest-cli로 내 토스증권 보유 종목과 평가 손익을 보여줘"
+policy:
+  allow_implicit_invocation: true

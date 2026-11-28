@@ -29,5 +29,11 @@ Thumbs.db
 .vscode/
 
 # Claude Code local settings
-.claude/settings.local.json
+.claude/
+!.claude/settings.local.json
 .mcp.json
+
+# Codex
+.codex/
+!.codex/config.toml
+.agents/

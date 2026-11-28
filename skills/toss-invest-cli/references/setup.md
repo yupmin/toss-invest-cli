@@ -1,0 +1,89 @@
+# Setup and troubleshooting
+
+## Contents
+
+- [Install](#install)
+- [Credentials](#credentials)
+- [Settings](#settings)
+- [Errors](#errors)
+- [IP allow list](#ip-allow-list)
+- [Token](#token)
+- [API version](#api-version)
+- [Skill version](#skill-version)
+- [Rate limits](#rate-limits)
+
+## Install
+
+Node.js 22 or later is required. Without `toss-invest-cli` on `PATH`, run it from GitHub with npx:
+
+```sh
+npx -y github:yupmin/toss-invest-cli --version
+```
+
+npm clones the repository and builds `dist/` during install (the `prepare` script), so the first run is slow; later runs reuse npx's cache. Pass any command in place of `--version`, from the folder that holds the user's `.env`. To keep `toss-invest-cli` on `PATH`, the user can run `npm install -g github:yupmin/toss-invest-cli`; that writes into their global npm folder, so do it only when they ask. `toss-invest-cli --version` prints the version in use.
+
+## Credentials
+
+The CLI reads `.env` from the **current working directory** and, before any command runs, creates `.state-dir/` (mode 0700) there. Configuration is per directory, not global: run every command from the folder that holds the user's `.env`. Values already set in the shell win over `.env`.
+
+- `TOSS_INVEST_CLIENT_ID` and `TOSS_INVEST_CLIENT_SECRET` are required.
+- `TOSS_INVEST_DEFAULT_ACCOUNT`, `TOSS_INVEST_READ_ONLY` and `TOSS_INVEST_TIMEZONE` are optional (see [settings](#settings)).
+
+The user sets the credentials with `toss-invest-cli config init`, which prompts for the client ID, the secret (hidden as it is typed) and a time zone, and writes `.env` with mode 0600. It is interactive, so the user runs it, not you. `toss-invest-cli config show` prints every key with the secret masked, and warns when `.env` is missing.
+
+Never read, print, copy or request secret values in chat, and never open, list or search `.env` or anything under `.state-dir/`; use `config show`. If a value is missing, ask the user to run `config init` locally.
+
+## Settings
+
+`config set <name> <value>` saves one setting to `./.env` and checks the value first; `config unset <name>` removes it.
+
+| Name | Variable | Value |
+| --- | --- | --- |
+| `default-account` | `TOSS_INVEST_DEFAULT_ACCOUNT` | a positive `accountSeq` from `account` |
+| `read-only` | `TOSS_INVEST_READ_ONLY` | `1` refuses orders, `0` allows them |
+| `timezone` | `TOSS_INVEST_TIMEZONE` | an IANA zone such as `Asia/Seoul` |
+
+- Default account: `toss-invest-cli account --select-default-account` lets the user pick one interactively; `config set default-account <seq>` does the same non-interactively. Without it, account commands need `--account <seq>`. Change it only when the user asks.
+- Read-only: orders are refused unless `TOSS_INVEST_READ_ONLY` is exactly `0` (unset counts as read-only). Never run `config set read-only`, and never set or export the variable yourself; when an order is refused for this reason, tell the user they can run `toss-invest-cli config set read-only 0`.
+- Time zone: date-times in the output are shown in this zone (the system zone when unset). Calendar dates are not converted. It does not apply to input: calendar-date options (`transaction --from/--to`, `--until`) are KST dates, and date-time options (`--before`, `market-info exchange-rate --date-time`) need an explicit offset such as `2026-09-01T09:00:00+09:00`. A localized date-time can fall on a different day than the KST settlement date beside it.
+
+## Errors
+
+An error prints one line on stderr and exits 1. API and network errors print `Error: <message> (code: ..., status: ..., requestId: ...)` (no status for `network-error`). Other CLI errors print `Error: <message>`. Usage errors from option parsing print `error: <message>`. Every failure exits 1; there is no other non-zero code.
+
+| Message | Meaning |
+| --- | --- |
+| `Missing credentials (...)` | `.env` is missing or not in the current directory; the user runs `config init`, or you run from the right folder |
+| `No account given. Pass --account ...` | no `--account` and no default account |
+| `TOSS_INVEST_TIMEZONE is not an IANA time zone` | the user fixes it with `config set timezone <zone>` |
+| `Refused: read-only mode ...` | orders are disabled; see [settings](#settings) |
+| `Cannot ask for confirmation without a terminal. Pass --yes.` | an order without a TTY; follow the order flow in [orders](orders.md) |
+| `Network request failed: ...` (code `network-error`) | no HTTP response; for an order write the outcome is unknown, see [orders](orders.md#exit-codes) |
+
+Report the message and `requestId` to the user; do not try to repair credentials or files yourself.
+
+## IP allow list
+
+The Open API accepts calls only from IP addresses the user registered. An `HTTP 403` when the token is issued means this computer's public IP is not allowed: the user registers it in Toss Securities WTS under Settings > Open API > Allowed IP. You cannot do this for them. A 403 with code `forbidden` on another request means the client lacks permission for it.
+
+## Token
+
+The CLI issues an access token on demand and caches it in `.state-dir/token.json` (mode 0600), reusing it until 60 seconds before it expires. When the API answers 401 `expired-token` or `token-revoked`, the CLI issues a new token and retries the call once. It is a live credential, so never print, copy or commit it.
+
+The API keeps one valid token per client: issuing a new one revokes the token of every other session using the same client. So do not run `auth issue-token --force` unless the user asks. `auth issue-token` without `--force` does nothing when a valid token exists, and prints the token masked when it issues one.
+
+`toss-invest-cli auth purge-token` deletes the saved file; the next call issues a new token. The API has no revoke endpoint, so the old token stays valid on the server until it expires or is replaced.
+
+## API version
+
+`toss-invest-cli check-version` compares the version in the CLI's `spec/openapi.json` with the live spec and prints `Spec is up to date (version ...)`, or `Spec version differs: local ..., live ...` and exits 1. It reads a public document, so it needs no credentials. A mismatch means a command or field may have changed: refreshing the spec (`npm run spec:update` in the project folder) is the maintainer's job, not a fix for the user's data. Run it when a response does not have the shape the help describes, and tell the user about a mismatch instead of guessing new field names.
+
+## Skill version
+
+The skill's `metadata.cli-version` names the CLI version it was written for; `toss-invest-cli --version` prints the version in use. When they differ, trust `--help` over this skill. The skill ships with the CLI in the project's `skills/toss-invest-cli` folder; a copy installed elsewhere is updated by copying that folder again, which writes into the user's configuration, so do it only when the user agrees.
+
+## Rate limits
+
+The API limits requests per second per Rate Limits Group; the CLI's command names follow those groups. The CLI does not throttle on its own: it retries a 429 for any method, up to 3 times, waiting `Retry-After` or backing off (1s, 2s, 4s plus jitter), then fails with code `rate-limit-exceeded`.
+
+Respect the error: do not wrap commands in your own retry loop, avoid bursts of calls, and do not claim that retries guarantee availability.

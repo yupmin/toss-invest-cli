@@ -127,6 +127,22 @@ describe('bookmark attach-item and detach-item', () => {
     await expect(run(['attach-item', 'tech', ' '])).rejects.toThrow(CommanderError);
   });
 
+  it('attaches comma-separated codes in one call, skipping ones already there', async () => {
+    await run(['attach-item', 'tech', 'AAPL']);
+
+    const result = await run(['attach-item', 'tech', '005930, AAPL,000660,005930,']);
+
+    expect(result).toEqual({
+      out: ['Added 005930 to bookmark tech', 'Added 000660 to bookmark tech'],
+      err: ['AAPL is already in bookmark tech'],
+    });
+    expect(await content('tech')).toEqual({ name: 'Tech', items: ['AAPL', '005930', '000660'] });
+  });
+
+  it('rejects a code list with no codes', async () => {
+    await expect(run(['attach-item', 'tech', ' , '])).rejects.toThrow(CommanderError);
+  });
+
   it('fails for a missing key', async () => {
     await expect(run(['attach-item', 'nope', '005930'])).rejects.toThrow(
       'Bookmark nope does not exist',

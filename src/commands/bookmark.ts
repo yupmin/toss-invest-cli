@@ -32,7 +32,13 @@ function parseNonEmpty(value: string): string {
   return trimmed;
 }
 
-const KEY_HELP = 'bookmark key (letters, digits, _ and -)';
+function parseCodes(value: string): string[] {
+  const codes = [...new Set(value.split(',').map((code) => code.trim()).filter((code) => code !== ''))];
+  if (codes.length === 0) throw new InvalidArgumentError('give at least one stock code.');
+  return codes;
+}
+
+const KEY_HELP ='bookmark key (letters, digits, _ and -)';
 
 export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command {
   const bookmark = new Command('bookmark').description(
@@ -76,18 +82,23 @@ export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command
 
   bookmark
     .command('attach-item')
-    .description('Add a stock code to a bookmark')
+    .description('Add stock codes to a bookmark')
     .argument('<key>', KEY_HELP, parseKey)
-    .argument('<code>', 'stock code', parseNonEmpty)
-    .action((key: string, code: string) => {
+    .argument('<codes>', 'stock code, or comma-separated codes (e.g. 005930,AAPL)', parseCodes)
+    .action((key: string, codes: string[]) => {
       const dir = deps.cwd();
       const current = readBookmark(dir, key);
-      if (current.items.includes(code)) {
-        console.warn(`${code} is already in bookmark ${key}`);
-        return;
+      const added: string[] = [];
+      for (const code of codes) {
+        if (current.items.includes(code)) {
+          console.warn(`${code} is already in bookmark ${key}`);
+        } else {
+          added.push(code);
+        }
       }
-      writeBookmark(dir, key, { ...current, items: [...current.items, code] });
-      console.log(`Added ${code} to bookmark ${key}`);
+      if (added.length === 0) return;
+      writeBookmark(dir, key, { ...current, items: [...current.items, ...added] });
+      for (const code of added) console.log(`Added ${code} to bookmark ${key}`);
     });
 
   bookmark

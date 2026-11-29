@@ -16,7 +16,7 @@ A user wants to keep named lists of stock codes, such as a list of tech stocks, 
   - `bookmark store <key> --name <name>` creates an empty bookmark. When the key exists, the command fails and leaves the file alone.
   - `bookmark destroy <key>` deletes the file.
   - `bookmark show <key>` prints `Name: <name>` and then one code per line, or `(no items)`.
-  - `bookmark attach-item <key> <code>` appends a code. `bookmark detach-item <key> <code>` removes one.
+  - `bookmark attach-item <key> <codes>` appends one code or comma-separated codes (`005930,AAPL`). Codes are trimmed, empty ones and repeats are dropped, and codes already in the list are skipped with a warning; the rest are written at once. `bookmark detach-item <key> <code>` removes one.
 - `show`, `destroy`, `attach-item` and `detach-item` exit 1 when the key does not exist.
 - Attaching a code that is already in the bookmark prints a warning on stderr, changes nothing, and exits 0. Detaching a code that is not in the bookmark does the same. The bookmark already has the state the user asked for, so a script can repeat the call.
 - A file that is not valid JSON, or that does not have this shape, fails the command with an error that names the file. The CLI does not repair or skip the file.

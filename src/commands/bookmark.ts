@@ -62,6 +62,17 @@ export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command
     });
 
   bookmark
+    .command('update')
+    .description("Change a bookmark's name, keeping its stock codes")
+    .argument('<key>', KEY_HELP, parseKey)
+    .requiredOption('--name <name>', 'new display name ("" clears it)', (value: string) => value.trim())
+    .action((key: string, options: { name: string }) => {
+      const dir = deps.cwd();
+      writeBookmark(dir, key, { ...readBookmark(dir, key), name: options.name });
+      console.log(`Updated bookmark ${key} name to "${options.name}"`);
+    });
+
+  bookmark
     .command('destroy')
     .description('Delete a bookmark')
     .argument('<key>', KEY_HELP, parseKey)

@@ -55,6 +55,29 @@ describe('bookmark store and destroy', () => {
     expect(await content('tech')).toEqual({ name: 'Tech', items: ['005930'] });
   });
 
+  it('updates the name and keeps the items', async () => {
+    await run(['store', 'tech', '--name', 'Tech']);
+    await run(['attach-item', 'tech', '005930,AAPL']);
+
+    const updated = await run(['update', 'tech', '--name', ' Big tech ']);
+
+    expect(updated.out).toEqual(['Updated bookmark tech name to "Big tech"']);
+    expect(await content('tech')).toEqual({ name: 'Big tech', items: ['005930', 'AAPL'] });
+
+    await run(['update', 'tech', '--name', '']);
+    expect(await content('tech')).toEqual({ name: '', items: ['005930', 'AAPL'] });
+  });
+
+  it('update requires --name and an existing key', async () => {
+    await run(['store', 'tech', '--name', 'Tech']);
+
+    await expect(run(['update', 'tech'])).rejects.toThrow(CommanderError);
+    await expect(run(['update', 'nope', '--name', 'X'])).rejects.toThrow(
+      'Bookmark nope does not exist',
+    );
+    expect(await content('tech')).toEqual({ name: 'Tech', items: [] });
+  });
+
   it('stores an empty name when --name is omitted', async () => {
     const stored = await run(['store', 'tech']);
 

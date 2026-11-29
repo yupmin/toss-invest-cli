@@ -52,13 +52,13 @@ Account commands take `-a, --account <seq>`; without it the CLI uses `TOSS_INVES
 | A conditional order (trigger price, OCO, OTO) | `conditional-order create\|modify\|cancel` | [orders](references/orders.md) and [conditional orders](references/conditional-orders.md) (always) |
 | A table or CSV of the data | any read with `--format` | [output formats](references/output.md#formats) |
 | Setup, credentials, token, errors, API version | `config`, `auth`, `check-version` | [setup](references/setup.md) |
-| Their bookmarks (local lists of stock codes) | `bookmark list\|show`, `store`, `destroy`, `attach-item`, `detach-item` | [bookmarks](#bookmarks) |
+| Their bookmarks (local lists of stock codes) | `bookmark list\|show`, `store`, `update`, `destroy`, `attach-item`, `detach-item` | [bookmarks](#bookmarks) |
 
 Commands take symbols, not company names: see [symbols](references/output.md#symbols).
 
 ### Bookmarks
 
-`bookmark` keeps named lists of stock codes on the user's machine. It is not the Toss app's watchlist, and it calls no API. `bookmark list` prints the keys, names and item counts; `bookmark show <key>` prints one list. Run `store`, `destroy`, `attach-item` or `detach-item` only when the user asks for that change, and run `destroy` only for the key the user named. `attach-item <key> 005930,AAPL` attaches several codes at once. Attaching a code that is already in the list, or detaching one that is not, prints a warning and changes nothing.
+`bookmark` keeps named lists of stock codes on the user's machine. It is not the Toss app's watchlist, and it calls no API. `bookmark list` prints the keys, names and item counts; `bookmark show <key>` prints one list. Run `store`, `update`, `destroy`, `attach-item` or `detach-item` only when the user asks for that change, and run `destroy` only for the key the user named. `attach-item <key> 005930,AAPL` attaches several codes at once. Attaching a code that is already in the list, or detaching one that is not, prints a warning and changes nothing.
 
 ## 3. Read and answer
 

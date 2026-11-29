@@ -55,10 +55,11 @@ describe('bookmark store and destroy', () => {
     expect(await content('tech')).toEqual({ name: 'Tech', items: ['005930'] });
   });
 
-  it('requires a non-empty --name', async () => {
-    await expect(run(['store', 'tech'])).rejects.toThrow(CommanderError);
-    await expect(run(['store', 'tech', '--name', '  '])).rejects.toThrow(CommanderError);
-    await expect(readFile(file('tech'))).rejects.toThrow('ENOENT');
+  it('stores an empty name when --name is omitted', async () => {
+    const stored = await run(['store', 'tech']);
+
+    expect(stored.out).toEqual(['Created bookmark tech']);
+    expect(await content('tech')).toEqual({ name: '', items: [] });
   });
 
   it('fails to destroy a missing key', async () => {

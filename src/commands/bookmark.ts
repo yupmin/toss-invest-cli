@@ -55,10 +55,10 @@ export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command
     .command('store')
     .description('Create an empty bookmark (fails if the key exists)')
     .argument('<key>', KEY_HELP, parseKey)
-    .requiredOption('--name <name>', 'display name', parseNonEmpty)
+    .option('--name <name>', 'display name', (value: string) => value.trim(), '')
     .action((key: string, options: { name: string }) => {
       createBookmark(deps.cwd(), key, options.name);
-      console.log(`Created bookmark ${key} (${options.name})`);
+      console.log(`Created bookmark ${key}${options.name === '' ? '' : ` (${options.name})`}`);
     });
 
   bookmark

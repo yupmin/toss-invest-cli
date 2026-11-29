@@ -13,7 +13,7 @@ A user wants to keep named lists of stock codes, such as a list of tech stocks, 
 - A key may contain only letters, digits, `_` and `-`, because the key becomes part of the file name. The CLI rejects a key such as `../x` before it touches the disk.
 - The commands are:
   - `bookmark list` prints `key`, `name` and `item-counts` for each bookmark, sorted by key. It takes the output options of ADR 0004.
-  - `bookmark store <key> --name <name>` creates an empty bookmark. When the key exists, the command fails and leaves the file alone.
+  - `bookmark store <key> [--name <name>]` creates an empty bookmark. `--name` is optional; without it the name is `""`. When the key exists, the command fails and leaves the file alone.
   - `bookmark destroy <key>` deletes the file.
   - `bookmark show <key>` prints `Name: <name>` and then one code per line, or `(no items)`.
   - `bookmark attach-item <key> <codes>` appends one code or comma-separated codes (`005930,AAPL`). Codes are trimmed, empty ones and repeats are dropped, and codes already in the list are skipped with a warning; the rest are written at once. `bookmark detach-item <key> <code>` removes one.

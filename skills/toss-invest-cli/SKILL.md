@@ -58,11 +58,11 @@ Commands take symbols, not company names: see [symbols](references/output.md#sym
 
 ### Bookmarks
 
-`bookmark` keeps the user's own named lists of stock codes in the working directory; it calls no API and is not the Toss app's watchlist. Read [bookmarks](references/bookmarks.md) before using it. In short:
+`bookmark` keeps the user's own named lists of stock codes in the working directory. It is not the Toss app's watchlist, and only `attach-item` calls the API, to check that each code is a stock code. Read [bookmarks](references/bookmarks.md) before using it. In short:
 
 - Users usually refer to a bookmark by its name. Run `bookmark list`, match the `name`, and use that row's `key`.
 - For prices or other data on a bookmark's stocks, run `bookmark show <key>` and pass all its codes in one `--symbols` call.
-- Change a bookmark only when the user asks. `attach-item` adds codes; `update --items` replaces the whole list; `destroy` cannot be undone.
+- Change a bookmark only when the user asks. `attach-item` adds codes and skips any that are not stock codes; `update --items` replaces the whole list; `destroy` cannot be undone.
 
 ## 3. Read and answer
 

@@ -1,6 +1,6 @@
 # Bookmarks
 
-`bookmark` keeps named lists of stock codes in the user's working directory. It is not the Toss app's watchlist (the Open API has none), and it calls no API, so it needs no credentials. The lists live under `.state-dir/`: read and change them only with these commands, never by opening the files.
+`bookmark` keeps named lists of stock codes in the user's working directory. It is not the Toss app's watchlist (the Open API has none), and only `attach-item` calls the API (to check the codes), so the other commands work without credentials. The lists live under `.state-dir/`: read and change them only with these commands, never by opening the files.
 
 ## Contents
 
@@ -20,11 +20,11 @@ A bookmark has a **key** (the identifier in every command: letters, digits, `_` 
 | `bookmark show <key>` | Plain text: `Name: <name>`, then one code per line, or `(no items)`. |
 | `bookmark store <key> [--name <name>]` | Creates an empty bookmark. Without `--name` the name is `""`. Fails if the key exists. |
 | `bookmark update <key> [--name <name>] [--items <codes>]` | Renames, replaces the whole item list, or both. At least one option. `--items ""` empties the list. |
-| `bookmark attach-item <key> <codes>` | Appends one code or comma-separated codes (`005930,AAPL`). |
+| `bookmark attach-item <key> <codes>` | Appends one code or comma-separated codes (`005930,AAPL`) after checking them with the stocks API. Codes that are not stock codes are skipped. |
 | `bookmark detach-item <key> <code>` | Removes one code. |
 | `bookmark destroy <key>` | Deletes the bookmark. |
 
-Codes are trimmed; in comma-separated lists, empty entries and repeats are dropped. Codes are stored as typed and are not checked against the market, so pass symbols, not company names ([symbols](output.md#symbols)).
+Codes are trimmed; in comma-separated lists, empty entries and repeats are dropped. `attach-item` looks every code up with the same API as `stock get` and adds only the codes it finds, spelled as the API returns them (`aapl` is stored as `AAPL`). A company name (`삼성전자`) or an unknown code is skipped with `<code> is not a stock code, not added`, so pass symbols ([symbols](output.md#symbols)). `update --items` replaces the list without this check; prefer `attach-item` for new codes.
 
 ## Finding a bookmark
 
@@ -47,7 +47,7 @@ Run `store`, `update`, `attach-item`, `detach-item` or `destroy` only when the u
 - **Add vs. replace.** "Add X" is `attach-item`, which keeps the existing codes. `update --items` throws the old list away; use it only when the user asks to replace or reset the list, and say which codes will be dropped.
 - **New bookmark.** When the user gives only a name such as "삼성증권 IRP", propose a key in letters, digits, `_` and `-` (for example `samsung-irp`) and pass the name with `--name`. To create a list with codes, run `store` and then `attach-item <key> <codes>`.
 - **Destroy** only the key the user named, after confirming it from `bookmark list` when the user referred to it by name. It cannot be undone.
-- **Companies to codes.** When the user names companies, look up their symbols first ([symbols](output.md#symbols)) and attach the codes, not the names.
+- **Companies to codes.** When the user names companies, look up their symbols first ([symbols](output.md#symbols)) and attach the codes, not the names. When `attach-item` reports a code as not a stock code, tell the user which ones were skipped instead of retrying with guesses.
 
 After a change, run `bookmark show <key>` and report the resulting list.
 
@@ -55,6 +55,7 @@ After a change, run `bookmark show <key>` and report the resulting list.
 
 | Situation | Output | Exit |
 | --- | --- | --- |
+| Attaching a company name or an unknown code | warning `<code> is not a stock code, not added`; the other codes are still added | 0 |
 | Attaching a code already in the list | warning `<code> is already in bookmark <key>`, file unchanged | 0 |
 | Detaching a code not in the list | warning `<code> is not in bookmark <key>`, file unchanged | 0 |
 | `store` on an existing key | `Bookmark <key> already exists` | 1 |

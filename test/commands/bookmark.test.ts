@@ -4,21 +4,52 @@ import { join } from 'node:path';
 import { CommanderError } from 'commander';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createBookmarkCommand } from '../../src/commands/bookmark.js';
+import { fakeHttp, json } from '../support/fake-http.js';
 
 let dir: string;
 
 beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), 'toss-bookmark-'));
+  stockLookups = [];
 });
 
 afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
+/** Symbols the fake stocks API knows; it leaves out the rest, as the real one does. */
+const LISTED = ['005930', '000660', 'AAPL', 'TSLA', 'NVDA'];
+let stockLookups: string[];
+
+const http = fakeHttp((request) => {
+  if (request.url.pathname === '/oauth2/token') {
+    return json(200, { access_token: 'tok-1', token_type: 'Bearer', expires_in: 86400 });
+  }
+  const asked = request.url.searchParams.get('symbols') ?? '';
+  stockLookups.push(asked);
+  if (!/^[A-Za-z0-9.,-]+$/.test(asked)) {
+    return json(400, { error: { code: 'invalid-request', message: 'invalid symbols' } });
+  }
+  const result = asked
+    .split(',')
+    .flatMap((code) => LISTED.filter((symbol) => symbol === code.toUpperCase()))
+    .map((symbol) => ({ symbol, name: `name of ${symbol}` }));
+  return json(200, { result });
+});
+
 async function run(args: string[], isTTY = false) {
   const log = vi.spyOn(console, 'log').mockClear().mockImplementation(() => undefined);
   const warn = vi.spyOn(console, 'warn').mockClear().mockImplementation(() => undefined);
-  const command = createBookmarkCommand({ cwd: () => dir, isTTY: () => isTTY });
+  const command = createBookmarkCommand({
+    cwd: () => dir,
+    isTTY: () => isTTY,
+    context: () => ({
+      credentials: { clientId: 'client-1', clientSecret: 's3cr3t' },
+      stateDir: join(dir, '.state-dir'),
+      now: () => new Date('2026-11-29T00:00:00.000Z'),
+      http: http.deps,
+    }),
+  });
   for (const each of [command, ...command.commands]) {
     each.exitOverride().configureOutput({ writeErr: () => undefined });
   }
@@ -179,6 +210,37 @@ describe('bookmark attach-item and detach-item', () => {
     expect(await content('tech')).toEqual({ name: 'Tech', items: ['AAPL', '005930', '000660'] });
   });
 
+  it('looks all codes up in one request and skips the ones that are not stock codes', async () => {
+    const result = await run(['attach-item', 'tech', '005930,삼성전자,ZZZZ,tsla']);
+
+    expect(stockLookups).toEqual(['005930,ZZZZ,tsla']);
+    expect(result).toEqual({
+      out: ['Added 005930 to bookmark tech', 'Added TSLA to bookmark tech'],
+      err: ['삼성전자 is not a stock code, not added', 'ZZZZ is not a stock code, not added'],
+    });
+    expect(await content('tech')).toEqual({ name: 'Tech', items: ['005930', 'TSLA'] });
+  });
+
+  it('leaves the file unchanged when no code is a stock code', async () => {
+    const before = await readFile(file('tech'), 'utf8');
+
+    const result = await run(['attach-item', 'tech', 'ZZZZ']);
+    const hangul = await run(['attach-item', 'tech', '삼성전자']);
+
+    expect(result).toEqual({ out: [], err: ['ZZZZ is not a stock code, not added'] });
+    expect(hangul).toEqual({ out: [], err: ['삼성전자 is not a stock code, not added'] });
+    expect(stockLookups).toEqual(['ZZZZ']);
+    expect(await readFile(file('tech'), 'utf8')).toBe(before);
+  });
+
+  it('treats a code in another case as the stored symbol', async () => {
+    await run(['attach-item', 'tech', 'AAPL']);
+
+    const result = await run(['attach-item', 'tech', 'aapl']);
+
+    expect(result).toEqual({ out: [], err: ['AAPL is already in bookmark tech'] });
+  });
+
   it('rejects a code list with no codes', async () => {
     await expect(run(['attach-item', 'tech', ' , '])).rejects.toThrow(CommanderError);
   });
@@ -187,6 +249,7 @@ describe('bookmark attach-item and detach-item', () => {
     await expect(run(['attach-item', 'nope', '005930'])).rejects.toThrow(
       'Bookmark nope does not exist',
     );
+    expect(stockLookups).toEqual([]);
     await expect(run(['detach-item', 'nope', '005930'])).rejects.toThrow(
       'Bookmark nope does not exist',
     );

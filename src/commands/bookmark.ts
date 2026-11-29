@@ -1,4 +1,5 @@
 import { Command, InvalidArgumentError } from 'commander';
+import { callApi, createApiContext, type ApiContext } from '../auth/client.js';
 import {
   BOOKMARK_KEY,
   createBookmark,
@@ -12,12 +13,36 @@ import { addOutputOptions, formatResult, type OutputOptions } from '../output/fo
 export interface BookmarkDeps {
   cwd: () => string;
   isTTY: () => boolean;
+  context: () => ApiContext;
 }
 
 const defaultDeps: BookmarkDeps = {
   cwd: () => process.cwd(),
   isTTY: () => process.stdout.isTTY,
+  context: () => createApiContext(process.cwd()),
 };
+
+const SYMBOLS_PER_REQUEST = 200;
+/** The stocks API's pattern for a symbol; it rejects the whole request for any other. */
+const SYMBOL = /^[A-Za-z0-9.-]+$/;
+
+/**
+ * Looks the codes up with `GET /api/v1/stocks`, which leaves out unknown
+ * symbols. Returns each found symbol as the API spells it, keyed in upper case.
+ */
+async function lookUpSymbols(codes: string[], ctx: ApiContext): Promise<Map<string, string>> {
+  const found = new Map<string, string>();
+  if (codes.length === 0) return found;
+  for (let start = 0; start < codes.length; start += SYMBOLS_PER_REQUEST) {
+    const symbols = codes.slice(start, start + SYMBOLS_PER_REQUEST).join(',');
+    const response = await callApi<{ result: { symbol: string }[] }>(
+      { method: 'GET', path: '/api/v1/stocks', query: { symbols } },
+      ctx,
+    );
+    for (const { symbol } of response.result) found.set(symbol.toUpperCase(), symbol);
+  }
+  return found;
+}
 
 function parseKey(value: string): string {
   if (!BOOKMARK_KEY.test(value)) {
@@ -106,18 +131,25 @@ export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command
 
   bookmark
     .command('attach-item')
-    .description('Add stock codes to a bookmark')
+    .description('Add stock codes to a bookmark, skipping codes the stocks API does not know')
     .argument('<key>', KEY_HELP, parseKey)
     .argument('<codes>', 'stock code, or comma-separated codes (e.g. 005930,AAPL)', parseCodes)
-    .action((key: string, codes: string[]) => {
+    .action(async (key: string, codes: string[]) => {
       const dir = deps.cwd();
       const current = readBookmark(dir, key);
+      const found = await lookUpSymbols(
+        codes.filter((code) => SYMBOL.test(code)),
+        deps.context(),
+      );
       const added: string[] = [];
       for (const code of codes) {
-        if (current.items.includes(code)) {
-          console.warn(`${code} is already in bookmark ${key}`);
+        const symbol = found.get(code.toUpperCase());
+        if (symbol === undefined) {
+          console.warn(`${code} is not a stock code, not added`);
+        } else if (current.items.includes(symbol) || added.includes(symbol)) {
+          console.warn(`${symbol} is already in bookmark ${key}`);
         } else {
-          added.push(code);
+          added.push(symbol);
         }
       }
       if (added.length === 0) return;

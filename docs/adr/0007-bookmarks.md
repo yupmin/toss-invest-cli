@@ -17,7 +17,7 @@ A user wants to keep named lists of stock codes, such as a list of tech stocks, 
   - `bookmark update <key> [--name <name>] [--items <codes>]` changes the name, replaces the items, or both; an option left out keeps its value. At least one is required. `--items` takes comma-separated codes, trimmed and without repeats, and `--items ""` clears the list; `--name ""` clears the name. A missing key exits 1.
   - `bookmark destroy <key>` deletes the file.
   - `bookmark show <key>` prints `Name: <name>` and then one code per line, or `(no items)`.
-  - `bookmark attach-item <key> <codes>` appends one code or comma-separated codes (`005930,AAPL`). Codes are trimmed, empty ones and repeats are dropped, and codes already in the list are skipped with a warning; the rest are written at once. `bookmark detach-item <key> <code>` removes one.
+  - `bookmark attach-item <key> <codes>` appends one code or comma-separated codes (`005930,AAPL`). Codes are trimmed, and empty ones and repeats are dropped. Each code is then checked with the stocks API (`GET /api/v1/stocks`, the call behind `stock get`), all codes in one request (200 per request). A code the API does not return is not a stock code: it is skipped with the warning `<code> is not a stock code, not added`. A code with characters outside the API's symbol pattern (letters, digits, `.` and `-`), such as a company name, is skipped the same way without being sent, because one such code makes the API reject the whole request with 400. A found code is stored as the API spells it (`aapl` becomes `AAPL`). Codes already in the list are skipped with a warning, and the rest are written at once. So `attach-item` needs credentials and a network connection; the other bookmark commands do not. `bookmark detach-item <key> <code>` removes one.
 - `show`, `destroy`, `attach-item` and `detach-item` exit 1 when the key does not exist.
 - Attaching a code that is already in the bookmark prints a warning on stderr, changes nothing, and exits 0. Detaching a code that is not in the bookmark does the same. The bookmark already has the state the user asked for, so a script can repeat the call.
 - A file that is not valid JSON, or that does not have this shape, fails the command with an error that names the file. The CLI does not repair or skip the file.
@@ -36,6 +36,7 @@ A user wants to keep named lists of stock codes, such as a list of tech stocks, 
 | --- | --- |
 | One `bookmarks.json` for all lists | Every change rewrites every list, and one bad edit breaks all of them. |
 | `store` overwrites an existing key | A typo in the key would erase a list. |
+| Store codes without checking them | A typo or a company name would sit in the list and break later lookups such as `market-data prices --symbols`. |
+| Fail the whole attach when one code is not a stock code | The valid codes would need a second command. Skipping with a warning matches how duplicates are handled. |
 | Fail on a duplicate attach or a missing detach | The bookmark already matches the request. A failure would break scripts that repeat the call. |
 | Allow any key and escape it into the file name | Escaped file names are hard to read, and letters, digits, `_` and `-` cover real list names. |
-| Check each code with `stock get` | A local list would need credentials and a network call. |

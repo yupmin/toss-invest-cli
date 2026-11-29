@@ -293,8 +293,21 @@ describe('bookmark attach-item and detach-item', () => {
     expect(await content('tech')).toEqual({ name: 'Tech', items: [] });
   });
 
+  it('detaches comma-separated codes in one call, warning about ones not there', async () => {
+    await run(['attach-item', 'tech', '005930,AAPL,000660']);
+
+    const result = await run(['detach-item', 'tech', 'aapl, ZZZZ,005930,AAPL,']);
+
+    expect(result).toEqual({
+      out: ['Removed AAPL from bookmark tech', 'Removed 005930 from bookmark tech'],
+      err: ['ZZZZ is not in bookmark tech'],
+    });
+    expect(await content('tech')).toEqual({ name: 'Tech', items: ['000660'] });
+  });
+
   it('rejects a code list with no codes', async () => {
     await expect(run(['attach-item', 'tech', ' , '])).rejects.toThrow(CommanderError);
+    await expect(run(['detach-item', 'tech', ' , '])).rejects.toThrow(CommanderError);
   });
 
   it('fails for a missing key', async () => {

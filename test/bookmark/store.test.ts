@@ -61,7 +61,13 @@ describe('bookmark store', () => {
 
   it('names the file when its content is not a bookmark', async () => {
     await mkdir(join(dir, '.state-dir'));
-    for (const content of ['not json', '{"name":"x"}', '{"name":"x","items":[1]}', '[]']) {
+    for (const content of [
+      'not json',
+      '{"name":"x"}',
+      '{"name":"x","items":[1]}',
+      '{"name":"x","items":["aapl","005930"]}',
+      '[]',
+    ]) {
       await writeFile(fileOf('bad'), content);
       expect(() => readBookmark(dir, 'bad')).toThrow(`Invalid bookmark file ${fileOf('bad')}`);
     }

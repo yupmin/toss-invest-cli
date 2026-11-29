@@ -19,12 +19,12 @@ A bookmark has a **key** (the identifier in every command: letters, digits, `_` 
 | `bookmark list` | Rows of `key`, `name`, `item-counts`, sorted by key. Takes `--format`, `--columns`, `--json-path`; JSON by default without a terminal. |
 | `bookmark show <key>` | Plain text: `Name: <name>`, then one code per line, or `(no items)`. |
 | `bookmark store <key> [--name <name>]` | Creates an empty bookmark. Without `--name` the name is `""`. Fails if the key exists. |
-| `bookmark update <key> [--name <name>] [--items <codes>]` | Renames, replaces the whole item list, or both. At least one option. `--items ""` empties the list. |
+| `bookmark update <key> [--name <name>] [--items <codes>]` | Renames, replaces the whole item list, or both. At least one option. `--items` checks every code; if any is not a stock code, nothing changes. `--items ""` empties the list. |
 | `bookmark attach-item <key> <codes>` | Appends one code or comma-separated codes (`005930,AAPL`) after checking them with the stocks API. Codes that are not stock codes are skipped. |
 | `bookmark detach-item <key> <code>` | Removes one code. |
 | `bookmark destroy <key> --yes` | Deletes the bookmark. Without `--yes` it deletes nothing and exits 1. |
 
-Codes are trimmed; in comma-separated lists, empty entries and repeats are dropped. `attach-item` looks every code up with the same API as `stock get` and adds only the codes it finds, spelled as the API returns them (`aapl` is stored as `AAPL`). A company name (`삼성전자`) or an unknown code is skipped with `<code> is not a stock code, not added`, so pass symbols ([symbols](output.md#symbols)). `update --items` replaces the list without this check ([replace](#changing-bookmarks)).
+Codes are trimmed and upper-cased (`aapl` is stored as `AAPL`, and `detach-item <key> aapl` removes it); in comma-separated lists, empty entries and repeats are dropped. A bookmark holds only upper-case letters, digits, `.` and `-`. `attach-item` looks every code up with the same API as `stock get` and adds only the codes it finds. A company name (`삼성전자`) or an unknown code is skipped with `<code> is not a stock code, not added`, so pass symbols ([symbols](output.md#symbols)). `update --items` runs the same check but fails with `Not stock codes: <codes>. Bookmark <key> was not changed.` instead of skipping ([replace](#changing-bookmarks)).
 
 ## Finding a bookmark
 
@@ -47,7 +47,7 @@ Run `store`, `update`, `attach-item`, `detach-item` or `destroy` only when the u
 **When to confirm first.** A change that only adds or renames (`store`, `attach-item`, `update --name`) or removes the one code the user named (`detach-item`) runs on the request itself. A change that drops codes the user did not name (`update --items`) or deletes a bookmark (`destroy`) cannot be undone: first tell the user the bookmark (name and key) and the codes that will be lost, and run it only after they say yes.
 
 - **Add.** "Add X" is `attach-item <key> <codes>`, which keeps the existing codes. It checks each code itself, so do not look codes up with `stock get` first.
-- **Replace.** "Change the list to X" is `update <key> --items <codes>`. `update` does not check codes, so check them first with `stock get --symbols <codes>` and drop any it does not return before confirming with the user.
+- **Replace.** "Change the list to X" is `update <key> --items <codes>`. `update` fails without changing anything if any code is not a stock code, so check the codes with `stock get --symbols <codes>` and drop any it does not return before confirming with the user.
 - **New bookmark.** When the user gives only a name such as "삼성증권 IRP", propose a key in letters, digits, `_` and `-` (for example `samsung-irp`) and pass the name with `--name`. To create a list with codes, run `store` and then `attach-item <key> <codes>`.
 - **Destroy** only the bookmark the user named, even when they asked for the deletion in so many words:
   1. Run `bookmark show <key>` and show the user the name, the key and every code in it.

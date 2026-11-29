@@ -16,6 +16,9 @@ export interface BookmarkRow {
 /** A key becomes part of a file name, so it allows no path separators or dots. */
 export const BOOKMARK_KEY = /^[A-Za-z0-9_-]+$/;
 
+/** A stored stock code: upper-case letters, digits, `.` and `-` (e.g. 005930, AAPL, BRK.B). */
+export const BOOKMARK_ITEM = /^[A-Z0-9.-]+$/;
+
 const FILE_NAME = /^bookmark-(.+)\.json$/;
 const FILE_MODE = 0o600;
 
@@ -96,6 +99,12 @@ export function createBookmark(dir: string, key: string, name: string): void {
 }
 
 export function writeBookmark(dir: string, key: string, bookmark: Bookmark): void {
+  const invalid = bookmark.items.filter((item) => !BOOKMARK_ITEM.test(item));
+  if (invalid.length > 0) {
+    throw new Error(
+      `Invalid bookmark items ${invalid.join(', ')}: use upper-case letters, digits, . and -`,
+    );
+  }
   const path = bookmarkPath(dir, key);
   writeFileSync(path, serialize(bookmark), { mode: FILE_MODE });
   // writeFile's mode applies only on create; tighten a pre-existing file too.

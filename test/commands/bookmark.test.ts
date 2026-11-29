@@ -115,6 +115,28 @@ describe('bookmark store and destroy', () => {
     expect(await content('tech')).toEqual({ name: 'Mixed', items: [] });
   });
 
+  it('update --items stores lower-case codes in upper case', async () => {
+    await run(['store', 'tech', '--name', 'Tech']);
+
+    const updated = await run(['update', 'tech', '--items', 'aapl,AAPL,tsla']);
+
+    expect(stockLookups).toEqual(['AAPL,TSLA']);
+    expect(updated.out).toEqual(['Updated bookmark tech items to [AAPL, TSLA]']);
+    expect(await content('tech')).toEqual({ name: 'Tech', items: ['AAPL', 'TSLA'] });
+  });
+
+  it('update --items fails and changes nothing when a code is not a stock code', async () => {
+    await run(['store', 'tech', '--name', 'Tech']);
+    await run(['attach-item', 'tech', '005930']);
+    stockLookups = [];
+
+    await expect(
+      run(['update', 'tech', '--name', 'New', '--items', '삼성전자,005930,ZZZZ']),
+    ).rejects.toThrow('Not stock codes: 삼성전자, ZZZZ. Bookmark tech was not changed.');
+    expect(stockLookups).toEqual(['005930,ZZZZ']);
+    expect(await content('tech')).toEqual({ name: 'Tech', items: ['005930'] });
+  });
+
   it('update requires --name or --items and an existing key', async () => {
     await run(['store', 'tech', '--name', 'Tech']);
 
@@ -227,7 +249,7 @@ describe('bookmark attach-item and detach-item', () => {
   it('looks all codes up in one request and skips the ones that are not stock codes', async () => {
     const result = await run(['attach-item', 'tech', '005930,삼성전자,ZZZZ,tsla']);
 
-    expect(stockLookups).toEqual(['005930,ZZZZ,tsla']);
+    expect(stockLookups).toEqual(['005930,ZZZZ,TSLA']);
     expect(result).toEqual({
       out: ['Added 005930 to bookmark tech', 'Added TSLA to bookmark tech'],
       err: ['삼성전자 is not a stock code, not added', 'ZZZZ is not a stock code, not added'],
@@ -253,6 +275,22 @@ describe('bookmark attach-item and detach-item', () => {
     const result = await run(['attach-item', 'tech', 'aapl']);
 
     expect(result).toEqual({ out: [], err: ['AAPL is already in bookmark tech'] });
+  });
+
+  it('attaches the same code in two cases once, without a warning', async () => {
+    const result = await run(['attach-item', 'tech', 'aapl,AAPL']);
+
+    expect(result).toEqual({ out: ['Added AAPL to bookmark tech'], err: [] });
+    expect(await content('tech')).toEqual({ name: 'Tech', items: ['AAPL'] });
+  });
+
+  it('detaches a code given in lower case', async () => {
+    await run(['attach-item', 'tech', 'aapl']);
+
+    const result = await run(['detach-item', 'tech', 'aapl']);
+
+    expect(result).toEqual({ out: ['Removed AAPL from bookmark tech'], err: [] });
+    expect(await content('tech')).toEqual({ name: 'Tech', items: [] });
   });
 
   it('rejects a code list with no codes', async () => {

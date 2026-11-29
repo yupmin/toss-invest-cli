@@ -84,4 +84,19 @@ describe('bookmark store', () => {
     deleteBookmark(dir, 'alpha');
     expect(listBookmarks(dir).map((row) => row.key)).toEqual(['zeta']);
   });
+
+  it('refuses to write items that are not upper-case letters, digits, . or -', async () => {
+    createBookmark(dir, 'tech', 'Tech');
+    const before = await readFile(fileOf('tech'), 'utf8');
+
+    for (const item of ['aapl', '삼성전자', 'A B', '', 'A/B']) {
+      expect(() => { writeBookmark(dir, 'tech', { name: 'Tech', items: ['005930', item] }); }).toThrow(
+        'Invalid bookmark items',
+      );
+    }
+    expect(await readFile(fileOf('tech'), 'utf8')).toBe(before);
+
+    writeBookmark(dir, 'tech', { name: 'Tech', items: ['005930', 'AAPL', 'BRK.B', 'BF-B'] });
+    expect(readBookmark(dir, 'tech').items).toEqual(['005930', 'AAPL', 'BRK.B', 'BF-B']);
+  });
 });

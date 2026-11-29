@@ -1,6 +1,7 @@
 import { Command, InvalidArgumentError } from 'commander';
 import { callApi, createApiContext, type ApiContext } from '../auth/client.js';
 import {
+  BOOKMARK_ITEM,
   BOOKMARK_KEY,
   createBookmark,
   deleteBookmark,
@@ -23,15 +24,13 @@ const defaultDeps: BookmarkDeps = {
 };
 
 const SYMBOLS_PER_REQUEST = 200;
-/** The stocks API's pattern for a symbol; it rejects the whole request for any other. */
-const SYMBOL = /^[A-Za-z0-9.-]+$/;
 
 /**
- * Looks the codes up with `GET /api/v1/stocks`, which leaves out unknown
- * symbols. Returns each found symbol as the API spells it, keyed in upper case.
+ * Looks the upper-case codes up with `GET /api/v1/stocks`, which leaves out
+ * unknown symbols. Returns the found symbols in upper case.
  */
-async function lookUpSymbols(codes: string[], ctx: ApiContext): Promise<Map<string, string>> {
-  const found = new Map<string, string>();
+async function lookUpSymbols(codes: string[], ctx: ApiContext): Promise<Set<string>> {
+  const found = new Set<string>();
   if (codes.length === 0) return found;
   for (let start = 0; start < codes.length; start += SYMBOLS_PER_REQUEST) {
     const symbols = codes.slice(start, start + SYMBOLS_PER_REQUEST).join(',');
@@ -39,7 +38,7 @@ async function lookUpSymbols(codes: string[], ctx: ApiContext): Promise<Map<stri
       { method: 'GET', path: '/api/v1/stocks', query: { symbols } },
       ctx,
     );
-    for (const { symbol } of response.result) found.set(symbol.toUpperCase(), symbol);
+    for (const { symbol } of response.result) found.add(symbol.toUpperCase());
   }
   return found;
 }
@@ -51,14 +50,16 @@ function parseKey(value: string): string {
   return value;
 }
 
-function parseNonEmpty(value: string): string {
-  const trimmed = value.trim();
-  if (trimmed === '') throw new InvalidArgumentError('must not be empty.');
-  return trimmed;
+function parseCode(value: string): string {
+  const code = value.trim().toUpperCase();
+  if (code === '') throw new InvalidArgumentError('must not be empty.');
+  return code;
 }
 
+/** Trimmed, upper-cased codes without empty entries or repeats. */
 function splitCodes(value: string): string[] {
-  return [...new Set(value.split(',').map((code) => code.trim()).filter((code) => code !== ''))];
+  const codes = value.split(',').map((code) => code.trim().toUpperCase());
+  return [...new Set(codes.filter((code) => code !== ''))];
 }
 
 function parseCodes(value: string): string[] {
@@ -67,7 +68,7 @@ function parseCodes(value: string): string[] {
   return codes;
 }
 
-const KEY_HELP ='bookmark key (letters, digits, _ and -)';
+const KEY_HELP = 'bookmark key (letters, digits, _ and -)';
 
 export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command {
   const bookmark = new Command('bookmark').description(
@@ -96,12 +97,25 @@ export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command
     .argument('<key>', KEY_HELP, parseKey)
     .option('--name <name>', 'new display name ("" clears it)', (value: string) => value.trim())
     .option('--items <codes>', 'replace the stock codes, comma-separated ("" clears them)', splitCodes)
-    .action((key: string, options: { name?: string; items?: string[] }) => {
+    .action(async (key: string, options: { name?: string; items?: string[] }) => {
       if (options.name === undefined && options.items === undefined) {
         throw new InvalidArgumentError('give --name, --items or both.');
       }
       const dir = deps.cwd();
       const current = readBookmark(dir, key);
+      if (options.items !== undefined) {
+        const items = options.items;
+        const found = await lookUpSymbols(
+          items.filter((code) => BOOKMARK_ITEM.test(code)),
+          deps.context(),
+        );
+        const unknown = items.filter((code) => !found.has(code));
+        if (unknown.length > 0) {
+          throw new Error(
+            `Not stock codes: ${unknown.join(', ')}. Bookmark ${key} was not changed.`,
+          );
+        }
+      }
       const next = { name: options.name ?? current.name, items: options.items ?? current.items };
       writeBookmark(dir, key, next);
       if (options.name !== undefined) console.log(`Updated bookmark ${key} name to "${next.name}"`);
@@ -146,18 +160,17 @@ export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command
       const dir = deps.cwd();
       const current = readBookmark(dir, key);
       const found = await lookUpSymbols(
-        codes.filter((code) => SYMBOL.test(code)),
+        codes.filter((code) => BOOKMARK_ITEM.test(code)),
         deps.context(),
       );
       const added: string[] = [];
       for (const code of codes) {
-        const symbol = found.get(code.toUpperCase());
-        if (symbol === undefined) {
+        if (!found.has(code)) {
           console.warn(`${code} is not a stock code, not added`);
-        } else if (current.items.includes(symbol) || added.includes(symbol)) {
-          console.warn(`${symbol} is already in bookmark ${key}`);
+        } else if (current.items.includes(code)) {
+          console.warn(`${code} is already in bookmark ${key}`);
         } else {
-          added.push(symbol);
+          added.push(code);
         }
       }
       if (added.length === 0) return;
@@ -169,7 +182,7 @@ export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command
     .command('detach-item')
     .description('Remove a stock code from a bookmark')
     .argument('<key>', KEY_HELP, parseKey)
-    .argument('<code>', 'stock code', parseNonEmpty)
+    .argument('<code>', 'stock code (any case)', parseCode)
     .action((key: string, code: string) => {
       const dir = deps.cwd();
       const current = readBookmark(dir, key);

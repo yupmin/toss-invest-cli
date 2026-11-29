@@ -1,0 +1,202 @@
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { CommanderError } from 'commander';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createBookmarkCommand } from '../../src/commands/bookmark.js';
+
+let dir: string;
+
+beforeEach(async () => {
+  dir = await mkdtemp(join(tmpdir(), 'toss-bookmark-'));
+});
+
+afterEach(async () => {
+  await rm(dir, { recursive: true, force: true });
+});
+
+async function run(args: string[], isTTY = false) {
+  const log = vi.spyOn(console, 'log').mockClear().mockImplementation(() => undefined);
+  const warn = vi.spyOn(console, 'warn').mockClear().mockImplementation(() => undefined);
+  const command = createBookmarkCommand({ cwd: () => dir, isTTY: () => isTTY });
+  for (const each of [command, ...command.commands]) {
+    each.exitOverride().configureOutput({ writeErr: () => undefined });
+  }
+  await command.parseAsync(args, { from: 'user' });
+  return {
+    out: log.mock.calls.map((call) => String(call[0])),
+    err: warn.mock.calls.map((call) => String(call[0])),
+  };
+}
+
+const file = (key: string) => join(dir, '.state-dir', `bookmark-${key}.json`);
+const content = async (key: string): Promise<unknown> => JSON.parse(await readFile(file(key), 'utf8'));
+
+describe('bookmark store and destroy', () => {
+  it('creates an empty bookmark and deletes it', async () => {
+    const stored = await run(['store', 'tech', '--name', 'Tech stocks']);
+
+    expect(stored.out).toEqual(['Created bookmark tech (Tech stocks)']);
+    expect(await content('tech')).toEqual({ name: 'Tech stocks', items: [] });
+
+    const destroyed = await run(['destroy', 'tech']);
+
+    expect(destroyed.out).toEqual(['Deleted bookmark tech']);
+    await expect(readFile(file('tech'))).rejects.toThrow('ENOENT');
+  });
+
+  it('refuses to overwrite an existing key', async () => {
+    await run(['store', 'tech', '--name', 'Tech']);
+    await run(['attach-item', 'tech', '005930']);
+
+    await expect(run(['store', 'tech', '--name', 'Other'])).rejects.toThrow(
+      'Bookmark tech already exists',
+    );
+    expect(await content('tech')).toEqual({ name: 'Tech', items: ['005930'] });
+  });
+
+  it('requires a non-empty --name', async () => {
+    await expect(run(['store', 'tech'])).rejects.toThrow(CommanderError);
+    await expect(run(['store', 'tech', '--name', '  '])).rejects.toThrow(CommanderError);
+    await expect(readFile(file('tech'))).rejects.toThrow('ENOENT');
+  });
+
+  it('fails to destroy a missing key', async () => {
+    await expect(run(['destroy', 'nope'])).rejects.toThrow('Bookmark nope does not exist');
+  });
+});
+
+describe('bookmark key validation', () => {
+  it('rejects keys that are not letters, digits, _ or -', async () => {
+    for (const key of ['../x', 'a/b', 'a.b', '', 'with space']) {
+      await expect(run(['store', key, '--name', 'X'])).rejects.toThrow(CommanderError);
+      await expect(run(['show', key])).rejects.toThrow(CommanderError);
+    }
+  });
+
+  it('accepts letters, digits, _ and -', async () => {
+    await run(['store', 'My_list-2', '--name', 'X']);
+
+    expect(await content('My_list-2')).toEqual({ name: 'X', items: [] });
+  });
+});
+
+describe('bookmark attach-item and detach-item', () => {
+  beforeEach(async () => {
+    await run(['store', 'tech', '--name', 'Tech']);
+  });
+
+  it('appends codes in order and removes one', async () => {
+    const attached = await run(['attach-item', 'tech', '005930']);
+    await run(['attach-item', 'tech', 'AAPL']);
+    await run(['attach-item', 'tech', '000660']);
+
+    expect(attached.out).toEqual(['Added 005930 to bookmark tech']);
+    expect(await content('tech')).toEqual({ name: 'Tech', items: ['005930', 'AAPL', '000660'] });
+
+    const detached = await run(['detach-item', 'tech', 'AAPL']);
+
+    expect(detached.out).toEqual(['Removed AAPL from bookmark tech']);
+    expect(await content('tech')).toEqual({ name: 'Tech', items: ['005930', '000660'] });
+  });
+
+  it('warns and leaves the file unchanged when the code is already there', async () => {
+    await run(['attach-item', 'tech', '005930']);
+    const before = await readFile(file('tech'), 'utf8');
+
+    const result = await run(['attach-item', 'tech', '005930']);
+
+    expect(result).toEqual({ out: [], err: ['005930 is already in bookmark tech'] });
+    expect(await readFile(file('tech'), 'utf8')).toBe(before);
+  });
+
+  it('warns and leaves the file unchanged when the code is not there', async () => {
+    await run(['attach-item', 'tech', '005930']);
+    const before = await readFile(file('tech'), 'utf8');
+
+    const result = await run(['detach-item', 'tech', 'AAPL']);
+
+    expect(result).toEqual({ out: [], err: ['AAPL is not in bookmark tech'] });
+    expect(await readFile(file('tech'), 'utf8')).toBe(before);
+  });
+
+  it('trims the code and rejects an empty one', async () => {
+    await run(['attach-item', 'tech', ' 005930 ']);
+
+    expect(await content('tech')).toEqual({ name: 'Tech', items: ['005930'] });
+    await expect(run(['attach-item', 'tech', ' '])).rejects.toThrow(CommanderError);
+  });
+
+  it('fails for a missing key', async () => {
+    await expect(run(['attach-item', 'nope', '005930'])).rejects.toThrow(
+      'Bookmark nope does not exist',
+    );
+    await expect(run(['detach-item', 'nope', '005930'])).rejects.toThrow(
+      'Bookmark nope does not exist',
+    );
+  });
+});
+
+describe('bookmark show', () => {
+  it('prints the name and one code per line', async () => {
+    await run(['store', 'tech', '--name', 'Tech']);
+    await run(['attach-item', 'tech', '005930']);
+    await run(['attach-item', 'tech', 'AAPL']);
+
+    const result = await run(['show', 'tech']);
+
+    expect(result.out.join('\n')).toBe('Name: Tech\n005930\nAAPL');
+  });
+
+  it('says when there are no items', async () => {
+    await run(['store', 'tech', '--name', 'Tech']);
+
+    expect((await run(['show', 'tech'])).out).toEqual(['Name: Tech', '(no items)']);
+  });
+
+  it('fails for a missing key or a malformed file', async () => {
+    await expect(run(['show', 'nope'])).rejects.toThrow('Bookmark nope does not exist');
+
+    await mkdir(join(dir, '.state-dir'), { recursive: true });
+    await writeFile(file('bad'), '{"name":"Bad","items":"005930"}');
+
+    await expect(run(['show', 'bad'])).rejects.toThrow(`Invalid bookmark file ${file('bad')}`);
+  });
+});
+
+describe('bookmark list', () => {
+  it('prints an empty JSON array when there are no bookmarks', async () => {
+    expect((await run(['list'])).out).toEqual(['[]']);
+  });
+
+  it('prints key, name and item-counts sorted by key, as JSON without a TTY', async () => {
+    await run(['store', 'tech', '--name', 'Tech']);
+    await run(['store', 'bank', '--name', 'Banks']);
+    await run(['attach-item', 'tech', '005930']);
+    await run(['attach-item', 'tech', 'AAPL']);
+
+    const result = await run(['list']);
+
+    expect(JSON.parse(result.out.join('\n'))).toEqual([
+      { key: 'bank', name: 'Banks', 'item-counts': 0 },
+      { key: 'tech', name: 'Tech', 'item-counts': 2 },
+    ]);
+  });
+
+  it('prints a table on a TTY', async () => {
+    expect((await run(['list'], true)).out).toEqual(['(no rows)']);
+
+    await run(['store', 'tech', '--name', 'Tech']);
+
+    expect((await run(['list'], true)).out).toEqual([
+      'key   name  item-counts\n----  ----  -----------\ntech  Tech  0',
+    ]);
+  });
+
+  it('fails when a bookmark file is malformed', async () => {
+    await mkdir(join(dir, '.state-dir'), { recursive: true });
+    await writeFile(file('bad'), 'not json');
+
+    await expect(run(['list'])).rejects.toThrow(`Invalid bookmark file ${file('bad')}`);
+  });
+});

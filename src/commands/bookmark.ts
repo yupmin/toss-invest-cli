@@ -1,0 +1,110 @@
+import { Command, InvalidArgumentError } from 'commander';
+import {
+  BOOKMARK_KEY,
+  createBookmark,
+  deleteBookmark,
+  listBookmarks,
+  readBookmark,
+  writeBookmark,
+} from '../bookmark/store.js';
+import { addOutputOptions, formatResult, type OutputOptions } from '../output/format.js';
+
+export interface BookmarkDeps {
+  cwd: () => string;
+  isTTY: () => boolean;
+}
+
+const defaultDeps: BookmarkDeps = {
+  cwd: () => process.cwd(),
+  isTTY: () => process.stdout.isTTY,
+};
+
+function parseKey(value: string): string {
+  if (!BOOKMARK_KEY.test(value)) {
+    throw new InvalidArgumentError('use only letters, digits, _ and -.');
+  }
+  return value;
+}
+
+function parseNonEmpty(value: string): string {
+  const trimmed = value.trim();
+  if (trimmed === '') throw new InvalidArgumentError('must not be empty.');
+  return trimmed;
+}
+
+const KEY_HELP = 'bookmark key (letters, digits, _ and -)';
+
+export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command {
+  const bookmark = new Command('bookmark').description(
+    'Keep named lists of stock codes in ./.state-dir',
+  );
+
+  addOutputOptions(
+    bookmark.command('list').description('List the bookmarks with their item counts'),
+  ).action((options: OutputOptions) => {
+    console.log(formatResult(listBookmarks(deps.cwd()), options, deps.isTTY()));
+  });
+
+  bookmark
+    .command('store')
+    .description('Create an empty bookmark (fails if the key exists)')
+    .argument('<key>', KEY_HELP, parseKey)
+    .requiredOption('--name <name>', 'display name', parseNonEmpty)
+    .action((key: string, options: { name: string }) => {
+      createBookmark(deps.cwd(), key, options.name);
+      console.log(`Created bookmark ${key} (${options.name})`);
+    });
+
+  bookmark
+    .command('destroy')
+    .description('Delete a bookmark')
+    .argument('<key>', KEY_HELP, parseKey)
+    .action((key: string) => {
+      deleteBookmark(deps.cwd(), key);
+      console.log(`Deleted bookmark ${key}`);
+    });
+
+  bookmark
+    .command('show')
+    .description("Print a bookmark's name and stock codes")
+    .argument('<key>', KEY_HELP, parseKey)
+    .action((key: string) => {
+      const { name, items } = readBookmark(deps.cwd(), key);
+      console.log(`Name: ${name}`);
+      console.log(items.length === 0 ? '(no items)' : items.join('\n'));
+    });
+
+  bookmark
+    .command('attach-item')
+    .description('Add a stock code to a bookmark')
+    .argument('<key>', KEY_HELP, parseKey)
+    .argument('<code>', 'stock code', parseNonEmpty)
+    .action((key: string, code: string) => {
+      const dir = deps.cwd();
+      const current = readBookmark(dir, key);
+      if (current.items.includes(code)) {
+        console.warn(`${code} is already in bookmark ${key}`);
+        return;
+      }
+      writeBookmark(dir, key, { ...current, items: [...current.items, code] });
+      console.log(`Added ${code} to bookmark ${key}`);
+    });
+
+  bookmark
+    .command('detach-item')
+    .description('Remove a stock code from a bookmark')
+    .argument('<key>', KEY_HELP, parseKey)
+    .argument('<code>', 'stock code', parseNonEmpty)
+    .action((key: string, code: string) => {
+      const dir = deps.cwd();
+      const current = readBookmark(dir, key);
+      if (!current.items.includes(code)) {
+        console.warn(`${code} is not in bookmark ${key}`);
+        return;
+      }
+      writeBookmark(dir, key, { ...current, items: current.items.filter((item) => item !== code) });
+      console.log(`Removed ${code} from bookmark ${key}`);
+    });
+
+  return bookmark;
+}

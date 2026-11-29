@@ -68,7 +68,7 @@ describe('toss-invest-cli', () => {
     );
 
     const withoutOperations = ['market-indicator-price'];
-    const outOfScope = ['hello', 'config', 'check-version', 'help'];
+    const outOfScope = ['hello', 'config', 'check-version', 'bookmark', 'help'];
     expect(commands.filter((name) => !outOfScope.includes(name ?? '')).sort()).toEqual(
       groups.filter((name) => !withoutOperations.includes(name ?? '')).sort(),
     );

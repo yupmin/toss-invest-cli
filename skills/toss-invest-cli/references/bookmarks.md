@@ -19,12 +19,12 @@ A bookmark has a **key** (the identifier in every command: letters, digits, `_` 
 | `bookmark list` | Rows of `key`, `name`, `item-counts`, sorted by key. Takes `--format`, `--columns`, `--json-path`; JSON by default without a terminal. |
 | `bookmark show <key>` | Plain text: `Name: <name>`, then one code per line, or `(no items)`. |
 | `bookmark store <key> [--name <name>]` | Creates an empty bookmark. Without `--name` the name is `""`. Fails if the key exists. |
-| `bookmark update <key> [--name <name>] [--items <codes>]` | Renames, replaces the whole item list, or both. At least one option. `--items` checks every code; if any is not a stock code, nothing changes. `--items ""` empties the list. |
-| `bookmark attach-item <key> <codes>` | Appends one code or comma-separated codes (`005930,AAPL`) after checking them with the stocks API. Codes that are not stock codes are skipped. |
-| `bookmark detach-item <key> <code>` | Removes one code. |
+| `bookmark update <key> [--name <name>] [--items <symbols>]` | Renames, replaces the whole item list, or both. At least one option. `--items` checks every code; if any is not a stock code, nothing changes. `--items ""` empties the list. |
+| `bookmark attach-item <key> <symbols>` | Appends one code or comma-separated codes (`005930,AAPL`) after checking them with the stocks API. Codes that are not stock codes are skipped. |
+| `bookmark detach-item <key> <symbols>` | Removes one code or comma-separated codes. Codes not in the list are skipped with a warning. |
 | `bookmark destroy <key> --yes` | Deletes the bookmark. Without `--yes` it deletes nothing and exits 1. |
 
-Codes are trimmed and upper-cased (`aapl` is stored as `AAPL`, and `detach-item <key> aapl` removes it); in comma-separated lists, empty entries and repeats are dropped. A bookmark holds only upper-case letters, digits, `.` and `-`. `attach-item` looks every code up with the same API as `stock get` and adds only the codes it finds. A company name (`삼성전자`) or an unknown code is skipped with `<code> is not a stock code, not added`, so pass symbols ([symbols](output.md#symbols)). `update --items` runs the same check but fails with `Not stock codes: <codes>. Bookmark <key> was not changed.` instead of skipping ([replace](#changing-bookmarks)).
+Codes are trimmed and upper-cased (`aapl` is stored as `AAPL`, and `detach-item <key> aapl` removes it); in comma-separated lists, empty entries and repeats are dropped. A bookmark holds only upper-case letters, digits, `.` and `-`. `attach-item` looks every code up with the same API as `stock get` and adds only the codes it finds. A company name (`삼성전자`) or an unknown code is skipped with `<symbol> is not a stock code, not added`, so pass symbols ([symbols](output.md#symbols)). `update --items` runs the same check but fails with `Not stock codes: <symbols>. Bookmark <key> was not changed.` instead of skipping ([replace](#changing-bookmarks)).
 
 ## Finding a bookmark
 
@@ -44,11 +44,11 @@ A bookmark that shows `(no items)` has nothing to look up; say so instead of cal
 
 Run `store`, `update`, `attach-item`, `detach-item` or `destroy` only when the user asks for that change. Reading a bookmark is not permission to edit it.
 
-**When to confirm first.** A change that only adds or renames (`store`, `attach-item`, `update --name`) or removes the one code the user named (`detach-item`) runs on the request itself. A change that drops codes the user did not name (`update --items`) or deletes a bookmark (`destroy`) cannot be undone: first tell the user the bookmark (name and key) and the codes that will be lost, and run it only after they say yes.
+**When to confirm first.** A change that only adds or renames (`store`, `attach-item`, `update --name`) or removes only the codes the user named (`detach-item`) runs on the request itself. A change that drops codes the user did not name (`update --items`) or deletes a bookmark (`destroy`) cannot be undone: first tell the user the bookmark (name and key) and the codes that will be lost, and run it only after they say yes.
 
-- **Add.** "Add X" is `attach-item <key> <codes>`, which keeps the existing codes. It checks each code itself, so do not look codes up with `stock get` first.
-- **Replace.** "Change the list to X" is `update <key> --items <codes>`. `update` fails without changing anything if any code is not a stock code, so check the codes with `stock get --symbols <codes>` and drop any it does not return before confirming with the user.
-- **New bookmark.** When the user gives only a name such as "삼성증권 IRP", propose a key in letters, digits, `_` and `-` (for example `samsung-irp`) and pass the name with `--name`. To create a list with codes, run `store` and then `attach-item <key> <codes>`.
+- **Add.** "Add X" is `attach-item <key> <symbols>`, which keeps the existing codes. It checks each code itself, so do not look codes up with `stock get` first.
+- **Replace.** "Change the list to X" is `update <key> --items <symbols>`. `update` fails without changing anything if any code is not a stock code, so check the codes with `stock get --symbols <symbols>` and drop any it does not return before confirming with the user.
+- **New bookmark.** When the user gives only a name such as "삼성증권 IRP", propose a key in letters, digits, `_` and `-` (for example `samsung-irp`) and pass the name with `--name`. To create a list with codes, run `store` and then `attach-item <key> <symbols>`.
 - **Destroy** only the bookmark the user named, even when they asked for the deletion in so many words:
   1. Run `bookmark show <key>` and show the user the name, the key and every code in it.
   2. Ask them to confirm deleting that bookmark, and say it cannot be undone.
@@ -62,13 +62,13 @@ After a change, run `bookmark show <key>` and report the resulting list.
 
 | Situation | Output | Exit |
 | --- | --- | --- |
-| Attaching a company name or an unknown code | warning `<code> is not a stock code, not added`; the other codes are still added | 0 |
-| Attaching a code already in the list | warning `<code> is already in bookmark <key>`, file unchanged | 0 |
-| Detaching a code not in the list | warning `<code> is not in bookmark <key>`, file unchanged | 0 |
+| Attaching a company name or an unknown code | warning `<symbol> is not a stock code, not added`; the other codes are still added | 0 |
+| Attaching a code already in the list | warning `<symbol> is already in bookmark <key>`, file unchanged | 0 |
+| Detaching a code not in the list | warning `<symbol> is not in bookmark <key>`, file unchanged | 0 |
 | `destroy` without `--yes` | `Deleting bookmark <key> cannot be undone. Run again with --yes to delete it.`, nothing deleted | 1 |
 | `store` on an existing key | `Bookmark <key> already exists` | 1 |
 | Any other command on a missing key | `Bookmark <key> does not exist` | 1 |
 | A key with other characters | usage error naming the allowed characters | 1 |
-| A damaged bookmark file | `Invalid bookmark file ...` | 1 |
+| A damaged bookmark file, or one with an item outside upper-case letters, digits, `.` and `-` (for example hand-edited `aapl`) | `Invalid bookmark file ...` | 1 |
 
 A damaged file is not something to repair by hand. Tell the user and let them decide whether to `destroy` and recreate the bookmark.

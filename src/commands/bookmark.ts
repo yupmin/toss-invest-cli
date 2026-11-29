@@ -25,17 +25,13 @@ const defaultDeps: BookmarkDeps = {
 
 const SYMBOLS_PER_REQUEST = 200;
 
-/**
- * Looks the upper-case codes up with `GET /api/v1/stocks`, which leaves out
- * unknown symbols. Returns the found symbols in upper case.
- */
-async function lookUpSymbols(codes: string[], ctx: ApiContext): Promise<Set<string>> {
+async function lookUpSymbols(symbols: string[], ctx: ApiContext): Promise<Set<string>> {
   const found = new Set<string>();
-  if (codes.length === 0) return found;
-  for (let start = 0; start < codes.length; start += SYMBOLS_PER_REQUEST) {
-    const symbols = codes.slice(start, start + SYMBOLS_PER_REQUEST).join(',');
+  if (symbols.length === 0) return found;
+  for (let start = 0; start < symbols.length; start += SYMBOLS_PER_REQUEST) {
+    const batch = symbols.slice(start, start + SYMBOLS_PER_REQUEST).join(',');
     const response = await callApi<{ result: { symbol: string }[] }>(
-      { method: 'GET', path: '/api/v1/stocks', query: { symbols } },
+      { method: 'GET', path: '/api/v1/stocks', query: { symbols: batch } },
       ctx,
     );
     for (const { symbol } of response.result) found.add(symbol.toUpperCase());
@@ -50,22 +46,15 @@ function parseKey(value: string): string {
   return value;
 }
 
-function parseCode(value: string): string {
-  const code = value.trim().toUpperCase();
-  if (code === '') throw new InvalidArgumentError('must not be empty.');
-  return code;
+function splitSymbols(value: string): string[] {
+  const symbols = value.split(',').map((symbol) => symbol.trim().toUpperCase());
+  return [...new Set(symbols.filter((symbol) => symbol !== ''))];
 }
 
-/** Trimmed, upper-cased codes without empty entries or repeats. */
-function splitCodes(value: string): string[] {
-  const codes = value.split(',').map((code) => code.trim().toUpperCase());
-  return [...new Set(codes.filter((code) => code !== ''))];
-}
-
-function parseCodes(value: string): string[] {
-  const codes = splitCodes(value);
-  if (codes.length === 0) throw new InvalidArgumentError('give at least one stock code.');
-  return codes;
+function parseSymbols(value: string): string[] {
+  const symbols = splitSymbols(value);
+  if (symbols.length === 0) throw new InvalidArgumentError('give at least one stock code.');
+  return symbols;
 }
 
 const KEY_HELP = 'bookmark key (letters, digits, _ and -)';
@@ -96,7 +85,7 @@ export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command
     .description("Change a bookmark's name, its stock codes, or both")
     .argument('<key>', KEY_HELP, parseKey)
     .option('--name <name>', 'new display name ("" clears it)', (value: string) => value.trim())
-    .option('--items <codes>', 'replace the stock codes, comma-separated ("" clears them)', splitCodes)
+    .option('--items <symbols>', 'replace the stock codes, comma-separated ("" clears them)', splitSymbols)
     .action(async (key: string, options: { name?: string; items?: string[] }) => {
       if (options.name === undefined && options.items === undefined) {
         throw new InvalidArgumentError('give --name, --items or both.');
@@ -106,10 +95,10 @@ export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command
       if (options.items !== undefined) {
         const items = options.items;
         const found = await lookUpSymbols(
-          items.filter((code) => BOOKMARK_ITEM.test(code)),
+          items.filter((symbol) => BOOKMARK_ITEM.test(symbol)),
           deps.context(),
         );
-        const unknown = items.filter((code) => !found.has(code));
+        const unknown = items.filter((symbol) => !found.has(symbol));
         if (unknown.length > 0) {
           throw new Error(
             `Not stock codes: ${unknown.join(', ')}. Bookmark ${key} was not changed.`,
@@ -155,43 +144,51 @@ export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command
     .command('attach-item')
     .description('Add stock codes to a bookmark, skipping codes the stocks API does not know')
     .argument('<key>', KEY_HELP, parseKey)
-    .argument('<codes>', 'stock code, or comma-separated codes (e.g. 005930,AAPL)', parseCodes)
-    .action(async (key: string, codes: string[]) => {
+    .argument('<symbols>', 'stock code, or comma-separated codes (e.g. 005930,AAPL)', parseSymbols)
+    .action(async (key: string, symbols: string[]) => {
       const dir = deps.cwd();
       const current = readBookmark(dir, key);
       const found = await lookUpSymbols(
-        codes.filter((code) => BOOKMARK_ITEM.test(code)),
+        symbols.filter((symbol) => BOOKMARK_ITEM.test(symbol)),
         deps.context(),
       );
       const added: string[] = [];
-      for (const code of codes) {
-        if (!found.has(code)) {
-          console.warn(`${code} is not a stock code, not added`);
-        } else if (current.items.includes(code)) {
-          console.warn(`${code} is already in bookmark ${key}`);
+      for (const symbol of symbols) {
+        if (!found.has(symbol)) {
+          console.warn(`${symbol} is not a stock code, not added`);
+        } else if (current.items.includes(symbol)) {
+          console.warn(`${symbol} is already in bookmark ${key}`);
         } else {
-          added.push(code);
+          added.push(symbol);
         }
       }
       if (added.length === 0) return;
       writeBookmark(dir, key, { ...current, items: [...current.items, ...added] });
-      for (const code of added) console.log(`Added ${code} to bookmark ${key}`);
+      for (const symbol of added) console.log(`Added ${symbol} to bookmark ${key}`);
     });
 
   bookmark
     .command('detach-item')
-    .description('Remove a stock code from a bookmark')
+    .description('Remove stock codes from a bookmark')
     .argument('<key>', KEY_HELP, parseKey)
-    .argument('<code>', 'stock code (any case)', parseCode)
-    .action((key: string, code: string) => {
+    .argument('<symbols>', 'stock code, or comma-separated codes, in any case', parseSymbols)
+    .action((key: string, symbols: string[]) => {
       const dir = deps.cwd();
       const current = readBookmark(dir, key);
-      if (!current.items.includes(code)) {
-        console.warn(`${code} is not in bookmark ${key}`);
-        return;
+      const removed: string[] = [];
+      for (const symbol of symbols) {
+        if (current.items.includes(symbol)) {
+          removed.push(symbol);
+        } else {
+          console.warn(`${symbol} is not in bookmark ${key}`);
+        }
       }
-      writeBookmark(dir, key, { ...current, items: current.items.filter((item) => item !== code) });
-      console.log(`Removed ${code} from bookmark ${key}`);
+      if (removed.length === 0) return;
+      writeBookmark(dir, key, {
+        ...current,
+        items: current.items.filter((item) => !removed.includes(item)),
+      });
+      for (const symbol of removed) console.log(`Removed ${symbol} from bookmark ${key}`);
     });
 
   return bookmark;

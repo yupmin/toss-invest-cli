@@ -32,7 +32,7 @@ function isBookmark(value: unknown): value is Bookmark {
   return (
     typeof bookmark.name === 'string' &&
     Array.isArray(bookmark.items) &&
-    bookmark.items.every((item) => typeof item === 'string')
+    bookmark.items.every((item) => typeof item === 'string' && BOOKMARK_ITEM.test(item))
   );
 }
 
@@ -60,7 +60,10 @@ export function readBookmark(dir: string, key: string): Bookmark {
     parsed = undefined;
   }
   if (!isBookmark(parsed)) {
-    throw new Error(`Invalid bookmark file ${path}: expected {"name": string, "items": string[]}`);
+    throw new Error(
+      `Invalid bookmark file ${path}: expected {"name": string, "items": string[]} ` +
+        'with items of upper-case letters, digits, . and -',
+    );
   }
   return parsed;
 }

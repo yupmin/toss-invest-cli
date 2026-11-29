@@ -112,10 +112,18 @@ export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command
 
   bookmark
     .command('destroy')
-    .description('Delete a bookmark')
+    .description('Delete a bookmark (needs --yes; cannot be undone)')
     .argument('<key>', KEY_HELP, parseKey)
-    .action((key: string) => {
-      deleteBookmark(deps.cwd(), key);
+    .option('--yes', 'confirm the deletion')
+    .action((key: string, options: { yes?: boolean }) => {
+      const dir = deps.cwd();
+      readBookmark(dir, key);
+      if (options.yes !== true) {
+        throw new Error(
+          `Deleting bookmark ${key} cannot be undone. Run again with --yes to delete it.`,
+        );
+      }
+      deleteBookmark(dir, key);
       console.log(`Deleted bookmark ${key}`);
     });
 

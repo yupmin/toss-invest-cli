@@ -62,7 +62,7 @@ Commands take symbols, not company names: see [symbols](references/output.md#sym
 
 - Users usually refer to a bookmark by its name. Run `bookmark list`, match the `name`, and use that row's `key`.
 - For prices or other data on a bookmark's stocks, run `bookmark show <key>` and pass all its codes in one `--symbols` call.
-- Change a bookmark only when the user asks. `attach-item` adds codes and skips any that are not stock codes. `update --items` replaces the whole list and `destroy` deletes the bookmark; neither can be undone, so name what will be lost and wait for a yes first.
+- Change a bookmark only when the user asks. `attach-item` adds codes and skips any that are not stock codes. `update --items` replaces the whole list; name the codes that will be lost and wait for a yes first. `destroy` needs `--yes`: show the bookmark, ask the user to confirm the deletion, and add `--yes` only after they say yes, even when the request itself was to delete it.
 
 ## 3. Read and answer
 

@@ -70,7 +70,7 @@ describe('bookmark store and destroy', () => {
     expect(stored.out).toEqual(['Created bookmark tech (Tech stocks)']);
     expect(await content('tech')).toEqual({ name: 'Tech stocks', items: [] });
 
-    const destroyed = await run(['destroy', 'tech']);
+    const destroyed = await run(['destroy', 'tech', '--yes']);
 
     expect(destroyed.out).toEqual(['Deleted bookmark tech']);
     await expect(readFile(file('tech'))).rejects.toThrow('ENOENT');
@@ -132,8 +132,22 @@ describe('bookmark store and destroy', () => {
     expect(await content('tech')).toEqual({ name: '', items: [] });
   });
 
-  it('fails to destroy a missing key', async () => {
+  it('refuses to destroy without --yes and keeps the file', async () => {
+    await run(['store', 'tech', '--name', 'Tech']);
+    const before = await readFile(file('tech'), 'utf8');
+
+    await expect(run(['destroy', 'tech'])).rejects.toThrow(
+      'Deleting bookmark tech cannot be undone. Run again with --yes to delete it.',
+    );
+    expect(await readFile(file('tech'), 'utf8')).toBe(before);
+  });
+
+  it('reports a missing key before asking for --yes', async () => {
     await expect(run(['destroy', 'nope'])).rejects.toThrow('Bookmark nope does not exist');
+  });
+
+  it('fails to destroy a missing key', async () => {
+    await expect(run(['destroy', 'nope', '--yes'])).rejects.toThrow('Bookmark nope does not exist');
   });
 });
 

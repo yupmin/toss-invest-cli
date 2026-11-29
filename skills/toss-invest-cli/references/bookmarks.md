@@ -22,7 +22,7 @@ A bookmark has a **key** (the identifier in every command: letters, digits, `_` 
 | `bookmark update <key> [--name <name>] [--items <codes>]` | Renames, replaces the whole item list, or both. At least one option. `--items ""` empties the list. |
 | `bookmark attach-item <key> <codes>` | Appends one code or comma-separated codes (`005930,AAPL`) after checking them with the stocks API. Codes that are not stock codes are skipped. |
 | `bookmark detach-item <key> <code>` | Removes one code. |
-| `bookmark destroy <key>` | Deletes the bookmark. |
+| `bookmark destroy <key> --yes` | Deletes the bookmark. Without `--yes` it deletes nothing and exits 1. |
 
 Codes are trimmed; in comma-separated lists, empty entries and repeats are dropped. `attach-item` looks every code up with the same API as `stock get` and adds only the codes it finds, spelled as the API returns them (`aapl` is stored as `AAPL`). A company name (`삼성전자`) or an unknown code is skipped with `<code> is not a stock code, not added`, so pass symbols ([symbols](output.md#symbols)). `update --items` replaces the list without this check ([replace](#changing-bookmarks)).
 
@@ -49,7 +49,11 @@ Run `store`, `update`, `attach-item`, `detach-item` or `destroy` only when the u
 - **Add.** "Add X" is `attach-item <key> <codes>`, which keeps the existing codes. It checks each code itself, so do not look codes up with `stock get` first.
 - **Replace.** "Change the list to X" is `update <key> --items <codes>`. `update` does not check codes, so check them first with `stock get --symbols <codes>` and drop any it does not return before confirming with the user.
 - **New bookmark.** When the user gives only a name such as "삼성증권 IRP", propose a key in letters, digits, `_` and `-` (for example `samsung-irp`) and pass the name with `--name`. To create a list with codes, run `store` and then `attach-item <key> <codes>`.
-- **Destroy** only the bookmark the user named, after the confirmation above.
+- **Destroy** only the bookmark the user named, even when they asked for the deletion in so many words:
+  1. Run `bookmark show <key>` and show the user the name, the key and every code in it.
+  2. Ask them to confirm deleting that bookmark, and say it cannot be undone.
+  3. Only after an explicit yes to that question, run `bookmark destroy <key> --yes`. Never add `--yes` before that answer, and never carry a yes over to another bookmark.
+  4. Run `bookmark list` to show that it is gone.
 - **Companies to codes.** When the user names companies ("삼성전자", "애플"), find their symbols first ([symbols](output.md#symbols)) and pass the codes, not the names. When `attach-item` reports a code as not a stock code, tell the user which ones were skipped instead of retrying with guesses.
 
 After a change, run `bookmark show <key>` and report the resulting list.
@@ -61,6 +65,7 @@ After a change, run `bookmark show <key>` and report the resulting list.
 | Attaching a company name or an unknown code | warning `<code> is not a stock code, not added`; the other codes are still added | 0 |
 | Attaching a code already in the list | warning `<code> is already in bookmark <key>`, file unchanged | 0 |
 | Detaching a code not in the list | warning `<code> is not in bookmark <key>`, file unchanged | 0 |
+| `destroy` without `--yes` | `Deleting bookmark <key> cannot be undone. Run again with --yes to delete it.`, nothing deleted | 1 |
 | `store` on an existing key | `Bookmark <key> already exists` | 1 |
 | Any other command on a missing key | `Bookmark <key> does not exist` | 1 |
 | A key with other characters | usage error naming the allowed characters | 1 |

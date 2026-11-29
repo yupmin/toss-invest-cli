@@ -4,6 +4,7 @@ import pkg from '../package.json' with { type: 'json' };
 import { createAccountCommand } from './commands/account.js';
 import { createAssetCommand } from './commands/asset.js';
 import { createAuthCommand } from './commands/auth.js';
+import { createBookmarkCommand } from './commands/bookmark.js';
 import { createCheckVersionCommand } from './commands/check-version.js';
 import { createConditionalOrderCommand } from './commands/conditional-order.js';
 import { createConditionalOrderHistoryCommand } from './commands/conditional-order-history.js';
@@ -60,6 +61,7 @@ program.addCommand(createOrderHistoryCommand());
 program.addCommand(createOrderInfoCommand());
 program.addCommand(createConditionalOrderCommand());
 program.addCommand(createConditionalOrderHistoryCommand());
+program.addCommand(createBookmarkCommand());
 
 try {
   await program.parseAsync();

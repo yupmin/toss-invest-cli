@@ -32,8 +32,12 @@ function parseNonEmpty(value: string): string {
   return trimmed;
 }
 
+function splitCodes(value: string): string[] {
+  return [...new Set(value.split(',').map((code) => code.trim()).filter((code) => code !== ''))];
+}
+
 function parseCodes(value: string): string[] {
-  const codes = [...new Set(value.split(',').map((code) => code.trim()).filter((code) => code !== ''))];
+  const codes = splitCodes(value);
   if (codes.length === 0) throw new InvalidArgumentError('give at least one stock code.');
   return codes;
 }
@@ -63,13 +67,22 @@ export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command
 
   bookmark
     .command('update')
-    .description("Change a bookmark's name, keeping its stock codes")
+    .description("Change a bookmark's name, its stock codes, or both")
     .argument('<key>', KEY_HELP, parseKey)
-    .requiredOption('--name <name>', 'new display name ("" clears it)', (value: string) => value.trim())
-    .action((key: string, options: { name: string }) => {
+    .option('--name <name>', 'new display name ("" clears it)', (value: string) => value.trim())
+    .option('--items <codes>', 'replace the stock codes, comma-separated ("" clears them)', splitCodes)
+    .action((key: string, options: { name?: string; items?: string[] }) => {
+      if (options.name === undefined && options.items === undefined) {
+        throw new InvalidArgumentError('give --name, --items or both.');
+      }
       const dir = deps.cwd();
-      writeBookmark(dir, key, { ...readBookmark(dir, key), name: options.name });
-      console.log(`Updated bookmark ${key} name to "${options.name}"`);
+      const current = readBookmark(dir, key);
+      const next = { name: options.name ?? current.name, items: options.items ?? current.items };
+      writeBookmark(dir, key, next);
+      if (options.name !== undefined) console.log(`Updated bookmark ${key} name to "${next.name}"`);
+      if (options.items !== undefined) {
+        console.log(`Updated bookmark ${key} items to [${next.items.join(', ')}]`);
+      }
     });
 
   bookmark

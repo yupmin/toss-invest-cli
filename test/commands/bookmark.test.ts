@@ -68,10 +68,26 @@ describe('bookmark store and destroy', () => {
     expect(await content('tech')).toEqual({ name: '', items: ['005930', 'AAPL'] });
   });
 
-  it('update requires --name and an existing key', async () => {
+  it('replaces the items with --items, alone or with --name', async () => {
+    await run(['store', 'tech', '--name', 'Tech']);
+    await run(['attach-item', 'tech', '005930,AAPL']);
+
+    const updated = await run(['update', 'tech', '--items', 'TSLA, 000660,TSLA,']);
+
+    expect(updated.out).toEqual(['Updated bookmark tech items to [TSLA, 000660]']);
+    expect(await content('tech')).toEqual({ name: 'Tech', items: ['TSLA', '000660'] });
+
+    await run(['update', 'tech', '--name', 'Mixed', '--items', 'NVDA']);
+    expect(await content('tech')).toEqual({ name: 'Mixed', items: ['NVDA'] });
+
+    await run(['update', 'tech', '--items', '']);
+    expect(await content('tech')).toEqual({ name: 'Mixed', items: [] });
+  });
+
+  it('update requires --name or --items and an existing key', async () => {
     await run(['store', 'tech', '--name', 'Tech']);
 
-    await expect(run(['update', 'tech'])).rejects.toThrow(CommanderError);
+    await expect(run(['update', 'tech'])).rejects.toThrow('give --name, --items or both.');
     await expect(run(['update', 'nope', '--name', 'X'])).rejects.toThrow(
       'Bookmark nope does not exist',
     );

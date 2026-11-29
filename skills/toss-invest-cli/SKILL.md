@@ -58,7 +58,7 @@ Commands take symbols, not company names: see [symbols](references/output.md#sym
 
 ### Bookmarks
 
-`bookmark` keeps named lists of stock codes on the user's machine. It is not the Toss app's watchlist, and it calls no API. `bookmark list` prints the keys, names and item counts; `bookmark show <key>` prints one list. Run `store`, `update`, `destroy`, `attach-item` or `detach-item` only when the user asks for that change, and run `destroy` only for the key the user named. `attach-item <key> 005930,AAPL` attaches several codes at once. Attaching a code that is already in the list, or detaching one that is not, prints a warning and changes nothing.
+`bookmark` keeps named lists of stock codes on the user's machine. It is not the Toss app's watchlist, and it calls no API. `bookmark list` prints the keys, names and item counts; `bookmark show <key>` prints one list. Run `store`, `update`, `destroy`, `attach-item` or `detach-item` only when the user asks for that change, and run `destroy` only for the key the user named. `attach-item <key> 005930,AAPL` attaches several codes at once. `update <key> --items 005930,AAPL` replaces the whole list, so use it only when the user asks to replace the list rather than add to it. Attaching a code that is already in the list, or detaching one that is not, prints a warning and changes nothing.
 
 ## 3. Read and answer
 

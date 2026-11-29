@@ -28,11 +28,11 @@ Thumbs.db
 # IDE
 .idea/
 .vscode/
+.mcp.json
 
 # Claude Code local settings
 .claude/
 !.claude/settings.local.json
-.mcp.json
 
 # Codex
 .codex/

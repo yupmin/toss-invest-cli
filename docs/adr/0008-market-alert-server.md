@@ -1,0 +1,35 @@
+# 0008. Run price alerts from the Toss WebSocket with `alert serve`
+
+- Status: Accepted
+- Date: 2026-11-29
+
+## Context
+
+A user wants price alerts on a short list of US and KR stocks, sent to a webhook such as a Grok bot. The Toss Open API streams trades over a WebSocket (`wss://openapi-ws.tossinvest.com/ws/v1`). The stream has no snapshot, no sequence numbers and drops frames, and it allows 2 connections per account and 100 subscriptions per connection. An alert must not be lost or sent twice when the process crashes between detecting it and delivering it.
+
+## Decision
+
+- `toss-invest-cli alert serve [--db path]` runs one long-lived process. It uses Node's built-in `WebSocket` and `node:sqlite`, so it adds no dependencies.
+- The database is the only source of symbols and rules. There is no config file. `alert add-symbol <symbol> [--enabled 0|1]` looks the code up with `GET /api/v1/stocks` and stores its name, market and currency; running it again updates the row. `alert remove-symbol` deletes the symbol with its rules, states, events, deliveries and prices; `--enabled 0` pauses it and keeps the history. `alert add-alert`, `alert list-alert` and `alert remove-alert --id` manage rules, and `add-alert` refuses a rule serve cannot evaluate. At most 100 symbols can be enabled, the limit of one connection.
+- A running `serve` checks `PRAGMA data_version` every 2 seconds, which changes only when another connection commits. On a change it reloads the symbols and rules. A kept rule keeps its state in memory and a kept symbol its prices. When the set of symbols changes, the stream sends the new declaration on the open socket, since a subscription message replaces the previous one. Only the first acknowledgement on a connection un-primes every rule, because only a new connection may have missed trades; a new symbol starts un-primed anyway. `instruments` and `alert_rules` use `AUTOINCREMENT`, so a removed symbol or rule never passes its ID, and with it the state serve keeps in memory, to a new one. A price sample of a symbol removed before the reload is dropped rather than failing the batch.
+- The Grok Bot webhook comes from `GROK_BOT_WEBHOOK_URL` and `GROK_BOT_WEBHOOK_KEY` only. `alert update-grok-bot-webhook --url --key` writes them to `.env`, and `alert test-grok-bot-webhook` posts a `TEST` event. The timeout is 10 seconds and `max_retries` is 3. Starting enables the `grok-bot` row in `webhook_endpoints` when the URL is set and disables it otherwise; the row keeps only the name, so deliveries and their history can point at it. A delivery for a disabled webhook waits, unclaimed, until a start with the URL set enables it again.
+- The database defaults to `.state-dir/market-alert.db`, mode `0600`, WAL with `synchronous=FULL`. The schema version is `PRAGMA user_version`. Versions 2 and 3 dropped the key variable, URL, timeout and retries from `webhook_endpoints`. Version 4 rebuilt `instruments` and `alert_rules` with `AUTOINCREMENT`.
+- Rule types are `PRICE`, `PERCENT_CHANGE` (over `window_seconds`, at most 3600), `DAILY_CHANGE` (against the previous close) and `TRAILING_DROP` (against the day's high), each with `GTE` or `LTE`.
+- A rule fires only on the edge from not met to met. The first evaluation after start, reconnect or a new trading day only primes the rule. A crossing inside the cooldown is suppressed and counts as met, so the end of a cooldown alone never fires. The cooldown is measured on trade timestamps.
+- `PERCENT_CHANGE` compares against the latest price at or before `t − window`. If that price is older than `t − 2·window`, the rule is skipped, because the gap would make the change meaningless.
+- The previous close and day high come from `/api/v1/candles` with `interval=1d`. A trading day is the calendar date in the market's time zone (America/New_York, Asia/Seoul). When a trade arrives for a day the reference was not loaded for, the last trade stands in for the previous close until the reload returns. Replacing a reference un-primes `DAILY_CHANGE` and `TRAILING_DROP`, so a corrected reference never looks like a crossing. A failed load is tried again on the first trade a minute later.
+- Alerts use a transactional outbox. The rule state, the event (UUIDv7 ID) and one delivery per enabled webhook are written in one transaction. A worker claims due deliveries of enabled webhooks, reading their payloads in the same transaction, with a lease of the 10-second timeout plus 30s, posts the event with `Idempotency-Key` and `X-Event-Id` set to the event ID, and `Authorization: Bearer` from `GROK_BOT_WEBHOOK_KEY`, which is the contract Grok Bot routine webhooks document. The key lives only in the environment, never in the database, so changing it needs only a restart. The variable may hold the key or the whole `Authorization: Bearer <key>` header that Grok Bot shows. `serve` and `alert test-grok-bot-webhook` refuse to run when the URL is set and the key is not. The key is read once at start. 2xx succeeds. 429, 5xx and network errors retry after `5s · 2^(n−1)` (at most 10 minutes) plus jitter, up to 3 retries. Any other status fails at once. An expired lease goes back to retry. When the lost attempt was the last allowed one, the lease recovery fails the delivery instead. So a crash mid-send causes a resend, which the idempotency key makes safe.
+- The stream declares every symbol on open, sends `PING` every 60 seconds and reconnects when the server stays silent for two heartbeats. Reconnects close the old socket first and back off 1s, 2s, 4s, up to 60s, with jitter. `auth-revoked` and a handshake failure with a token older than a minute get a new token; `rate-limit-exceeded` redeclares after one second. Any other error frame before the first acknowledgement reconnects with backoff, because the connection has no subscription to keep.
+- Prices are written as the last price of each second, with the sum of received volumes. A purge runs at start and hourly: prices after 7 days, finished deliveries after 90 days.
+
+## Consequences
+
+- One `serve` uses one of the account's two WebSocket connections. A third connection, from another `serve` or the Toss app, kicks the oldest.
+- At most 100 enabled symbols.
+- Every webhook gets the same `GROK_BOT_WEBHOOK_KEY`. A second, non-Grok webhook would receive the Grok key, so one with its own key needs a per-webhook variable again.
+- Trades dropped by the stream are not recovered. A rule may miss a brief crossing.
+- A webhook can receive the same event more than once and must deduplicate by `Idempotency-Key`. Grok Bot documents no deduplication, so a resend after a crash starts a second routine run.
+- A rule cannot be edited in place. Remove it and add it again, which resets its state and history. Changing the webhook needs a restart.
+- The `alert` commands and `serve` share the database file. A write waits up to `busy_timeout` for the other.
+- A US session that crosses midnight New York time splits into two trading days.
+- Not built: an HTTP management API, health and metrics endpoints, a web UI, and rule types based on volume or indicators.

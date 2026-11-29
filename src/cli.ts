@@ -19,6 +19,7 @@ import { createStockTradingTrendCommand } from './commands/stock-trading-trend.j
 import { createMarketInfoCommand } from './commands/market-info.js';
 import { createMarketDataCommand } from './commands/market-data.js';
 import { createMarketDataChartCommand } from './commands/market-data-chart.js';
+import { createAlertCommand } from './commands/alert.js';
 import { createRankingCommand } from './commands/ranking.js';
 import { createMarketIndicatorCommand } from './commands/market-indicator.js';
 import { createMarketIndicatorChartCommand } from './commands/market-indicator-chart.js';
@@ -62,6 +63,7 @@ program.addCommand(createOrderInfoCommand());
 program.addCommand(createConditionalOrderCommand());
 program.addCommand(createConditionalOrderHistoryCommand());
 program.addCommand(createBookmarkCommand());
+program.addCommand(createAlertCommand());
 
 try {
   await program.parseAsync();

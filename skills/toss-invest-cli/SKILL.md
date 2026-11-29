@@ -1,6 +1,6 @@
 ---
 name: toss-invest-cli
-description: Query a Toss Securities (토스증권) brokerage account and market data with the toss-invest-cli command - accounts, holdings and profit/loss, prices, order books, candles, rankings, sectors, exchange rates, market calendars, transactions, order history and buying power - and create, modify or cancel orders when the user explicitly asks. Use this skill whenever the user asks about their stocks, portfolio, holdings or orders at Toss (for example "내 주식 현황", "보유 종목 보여줘", "삼성전자 현재가", "주문 내역"), asks to buy, sell, cancel or set a conditional order ("10주 사줘", "팔아줘", "주문 취소해줘", "조건주문", "감시가 85달러에 매도"), wants Korean or US stock data through Toss, or mentions toss-invest-cli or the Toss Open API, even if they do not name the CLI. Do not use it for news, filings, financial statements or other data the Toss Open API does not provide, for accounts at other brokerages, or to recommend what to buy or sell.
+description: Query a Toss Securities (토스증권) brokerage account and market data with the toss-invest-cli command - accounts, holdings and profit/loss, prices, order books, candles, rankings, sectors, exchange rates, market calendars, transactions, order history and buying power - and create, modify or cancel orders when the user explicitly asks. Use this skill whenever the user asks about their stocks, portfolio, holdings or orders at Toss (for example "내 주식 현황", "보유 종목 보여줘", "삼성전자 현재가", "주문 내역"), asks to buy, sell, cancel or set a conditional order ("10주 사줘", "팔아줘", "주문 취소해줘", "조건주문", "감시가 85달러에 매도"), wants Korean or US stock data through Toss, or wants to manage or look up their toss-invest-cli bookmarks (named lists of stock codes, "북마크", "IRP 북마크 종목 현재가"), or mentions toss-invest-cli or the Toss Open API, even if they do not name the CLI. Do not use it for news, filings, financial statements or other data the Toss Open API does not provide, for accounts at other brokerages, or to recommend what to buy or sell.
 metadata:
   cli-version: "0.1.0"
 ---
@@ -52,13 +52,17 @@ Account commands take `-a, --account <seq>`; without it the CLI uses `TOSS_INVES
 | A conditional order (trigger price, OCO, OTO) | `conditional-order create\|modify\|cancel` | [orders](references/orders.md) and [conditional orders](references/conditional-orders.md) (always) |
 | A table or CSV of the data | any read with `--format` | [output formats](references/output.md#formats) |
 | Setup, credentials, token, errors, API version | `config`, `auth`, `check-version` | [setup](references/setup.md) |
-| Their bookmarks (local lists of stock codes) | `bookmark list\|show`, `store`, `update`, `destroy`, `attach-item`, `detach-item` | [bookmarks](#bookmarks) |
+| Their bookmarks (local lists of stock codes) | `bookmark list\|show`, `store`, `update`, `destroy`, `attach-item`, `detach-item` | [bookmarks](references/bookmarks.md) |
 
 Commands take symbols, not company names: see [symbols](references/output.md#symbols).
 
 ### Bookmarks
 
-`bookmark` keeps named lists of stock codes on the user's machine. It is not the Toss app's watchlist, and it calls no API. `bookmark list` prints the keys, names and item counts; `bookmark show <key>` prints one list. Run `store`, `update`, `destroy`, `attach-item` or `detach-item` only when the user asks for that change, and run `destroy` only for the key the user named. `attach-item <key> 005930,AAPL` attaches several codes at once. `update <key> --items 005930,AAPL` replaces the whole list, so use it only when the user asks to replace the list rather than add to it. Attaching a code that is already in the list, or detaching one that is not, prints a warning and changes nothing.
+`bookmark` keeps the user's own named lists of stock codes in the working directory; it calls no API and is not the Toss app's watchlist. Read [bookmarks](references/bookmarks.md) before using it. In short:
+
+- Users usually refer to a bookmark by its name. Run `bookmark list`, match the `name`, and use that row's `key`.
+- For prices or other data on a bookmark's stocks, run `bookmark show <key>` and pass all its codes in one `--symbols` call.
+- Change a bookmark only when the user asks. `attach-item` adds codes; `update --items` replaces the whole list; `destroy` cannot be undone.
 
 ## 3. Read and answer
 

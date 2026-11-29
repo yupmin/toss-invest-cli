@@ -1,0 +1,65 @@
+# Bookmarks
+
+`bookmark` keeps named lists of stock codes in the user's working directory. It is not the Toss app's watchlist (the Open API has none), and it calls no API, so it needs no credentials. The lists live under `.state-dir/`: read and change them only with these commands, never by opening the files.
+
+## Contents
+
+- [Commands](#commands)
+- [Finding a bookmark](#finding-a-bookmark)
+- [Data for a bookmark's stocks](#data-for-a-bookmarks-stocks)
+- [Changing bookmarks](#changing-bookmarks)
+- [Messages and exit codes](#messages-and-exit-codes)
+
+## Commands
+
+A bookmark has a **key** (the identifier in every command: letters, digits, `_` and `-` only), a **name** (free text, may be empty) and **items** (stock codes in the order they were added).
+
+| Command | What it does |
+| --- | --- |
+| `bookmark list` | Rows of `key`, `name`, `item-counts`, sorted by key. Takes `--format`, `--columns`, `--json-path`; JSON by default without a terminal. |
+| `bookmark show <key>` | Plain text: `Name: <name>`, then one code per line, or `(no items)`. |
+| `bookmark store <key> [--name <name>]` | Creates an empty bookmark. Without `--name` the name is `""`. Fails if the key exists. |
+| `bookmark update <key> [--name <name>] [--items <codes>]` | Renames, replaces the whole item list, or both. At least one option. `--items ""` empties the list. |
+| `bookmark attach-item <key> <codes>` | Appends one code or comma-separated codes (`005930,AAPL`). |
+| `bookmark detach-item <key> <code>` | Removes one code. |
+| `bookmark destroy <key>` | Deletes the bookmark. |
+
+Codes are trimmed; in comma-separated lists, empty entries and repeats are dropped. Codes are stored as typed and are not checked against the market, so pass symbols, not company names ([symbols](output.md#symbols)).
+
+## Finding a bookmark
+
+Users often name a bookmark by its name ("삼성증권 IRP 북마크") rather than its key. Run `bookmark list` and match the `name` column, then use that row's `key`. When no name matches or several do, show the list and ask which one; do not guess.
+
+## Data for a bookmark's stocks
+
+To answer about the stocks in a bookmark ("내 IRP 북마크 종목 현재가"):
+
+1. Find the key ([above](#finding-a-bookmark)) and run `bookmark show <key>`. The lines after `Name:` are the codes.
+2. Pass all codes in one call with `--symbols` (up to 200), for example `market-data prices --symbols 360750,458730,157450`. Add `stock get --symbols ...` when you need the stock names.
+3. Answer as for any other read: follow [price time](answering.md#price-time) and end with the fetch time ([fetch time](answering.md#fetch-time)).
+
+A bookmark that shows `(no items)` has nothing to look up; say so instead of calling the API.
+
+## Changing bookmarks
+
+Run `store`, `update`, `attach-item`, `detach-item` or `destroy` only when the user asks for that change. Reading a bookmark is not permission to edit it.
+
+- **Add vs. replace.** "Add X" is `attach-item`, which keeps the existing codes. `update --items` throws the old list away; use it only when the user asks to replace or reset the list, and say which codes will be dropped.
+- **New bookmark.** When the user gives only a name such as "삼성증권 IRP", propose a key in letters, digits, `_` and `-` (for example `samsung-irp`) and pass the name with `--name`. To create a list with codes, run `store` and then `attach-item <key> <codes>`.
+- **Destroy** only the key the user named, after confirming it from `bookmark list` when the user referred to it by name. It cannot be undone.
+- **Companies to codes.** When the user names companies, look up their symbols first ([symbols](output.md#symbols)) and attach the codes, not the names.
+
+After a change, run `bookmark show <key>` and report the resulting list.
+
+## Messages and exit codes
+
+| Situation | Output | Exit |
+| --- | --- | --- |
+| Attaching a code already in the list | warning `<code> is already in bookmark <key>`, file unchanged | 0 |
+| Detaching a code not in the list | warning `<code> is not in bookmark <key>`, file unchanged | 0 |
+| `store` on an existing key | `Bookmark <key> already exists` | 1 |
+| Any other command on a missing key | `Bookmark <key> does not exist` | 1 |
+| A key with other characters | usage error naming the allowed characters | 1 |
+| A damaged bookmark file | `Invalid bookmark file ...` | 1 |
+
+A damaged file is not something to repair by hand. Tell the user and let them decide whether to `destroy` and recreate the bookmark.

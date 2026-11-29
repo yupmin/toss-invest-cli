@@ -5,7 +5,7 @@
 
 ## Context
 
-API commands such as `account` and `asset` return `{ "result": ... }`. People read the output in a terminal, and scripts read it from a pipe. `hello`, `config`, `auth`, `check-version` and `account --select-default-account` print their own messages and are out of scope.
+API commands such as `account` and `asset` return `{ "result": ... }`. People read the output in a terminal, and scripts read it from a pipe. `hello`, `config`, `auth`, `check-version`, `account --select-default-account` and every `bookmark` subcommand except `bookmark list` print their own messages and are out of scope. `bookmark list` calls no API, but it prints with the format options below (ADR 0007).
 
 ## Decision
 

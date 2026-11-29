@@ -1,0 +1,40 @@
+# 0007. Keep bookmarks as named lists of stock codes in `.state-dir`
+
+- Status: Accepted
+- Date: 2026-11-29
+
+## Context
+
+A user wants to keep named lists of stock codes, such as a list of tech stocks, and come back to them later. The Toss Open API has no watchlist endpoint, so the CLI stores the lists itself. The lists go in the per-directory state folder next to the token (ADR 0001).
+
+## Decision
+
+- A bookmark is the file `<cli-root>/.state-dir/bookmark-<key>.json`, mode `0600`, holding `{ "name": string, "items": string[] }`. `items` keeps the codes in the order they were added.
+- A key may contain only letters, digits, `_` and `-`, because the key becomes part of the file name. The CLI rejects a key such as `../x` before it touches the disk.
+- The commands are:
+  - `bookmark list` prints `key`, `name` and `item-counts` for each bookmark, sorted by key. It takes the output options of ADR 0004.
+  - `bookmark store <key> --name <name>` creates an empty bookmark. When the key exists, the command fails and leaves the file alone.
+  - `bookmark destroy <key>` deletes the file.
+  - `bookmark show <key>` prints `Name: <name>` and then one code per line, or `(no items)`.
+  - `bookmark attach-item <key> <code>` appends a code. `bookmark detach-item <key> <code>` removes one.
+- `show`, `destroy`, `attach-item` and `detach-item` exit 1 when the key does not exist.
+- Attaching a code that is already in the bookmark prints a warning on stderr, changes nothing, and exits 0. Detaching a code that is not in the bookmark does the same. The bookmark already has the state the user asked for, so a script can repeat the call.
+- A file that is not valid JSON, or that does not have this shape, fails the command with an error that names the file. The CLI does not repair or skip the file.
+- The CLI does not check that a code exists. It trims spaces from a code and rejects an empty one.
+
+## Consequences
+
+- Bookmarks are per directory, like the rest of the configuration.
+- Bookmarks are git-ignored with `.state-dir/`.
+- An agent that must not read `.state-dir/` can still see bookmarks through `bookmark list` and `bookmark show`.
+- There is no lock. Two processes that change one bookmark at the same moment can lose one of the changes.
+
+## Alternatives considered
+
+| Option | Why not |
+| --- | --- |
+| One `bookmarks.json` for all lists | Every change rewrites every list, and one bad edit breaks all of them. |
+| `store` overwrites an existing key | A typo in the key would erase a list. |
+| Fail on a duplicate attach or a missing detach | The bookmark already matches the request. A failure would break scripts that repeat the call. |
+| Allow any key and escape it into the file name | Escaped file names are hard to read, and letters, digits, `_` and `-` cover real list names. |
+| Check each code with `stock get` | A local list would need credentials and a network call. |

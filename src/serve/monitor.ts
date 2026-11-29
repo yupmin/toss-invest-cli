@@ -1,7 +1,7 @@
 import { MAX_WINDOW_SECONDS, RULE_KINDS, tradingDay, type AlertRule, type Instrument, type PriceEvent } from './domain.js';
 import type { Logger } from './log.js';
 import { initialState, measure, step, type MarketView, type PricePoint, type RuleState } from './rules.js';
-import type { AlertStore, PriceSample } from './store.js';
+import type { AlertStore } from './store.js';
 
 /** Reference prices from the REST snapshot for the trading day of `day`. */
 export interface DailyReference {
@@ -26,8 +26,6 @@ interface Tracked {
   reference: DailyReference | undefined;
   /** Set after a failed reference load: when to load again. */
   retryReferenceAt: number | undefined;
-  /** The current 1-second bucket, not yet written. */
-  bucket: PriceSample | undefined;
 }
 
 export interface MonitorDeps {
@@ -39,23 +37,15 @@ export interface MonitorDeps {
   onAlert: () => void;
 }
 
-/**
- * Keeps the latest prices in memory, evaluates every rule on each valid trade
- * and writes 1-second price samples in batches.
- */
+/** Keeps the latest prices in memory and evaluates every rule on each valid trade. */
 export class Monitor {
   private readonly tracked = new Map<string, Tracked>();
-  private pending: PriceSample[] = [];
 
   constructor(private readonly deps: MonitorDeps) {
     this.reload();
   }
 
-  /**
-   * Reads the enabled symbols and rules again. Kept symbols keep their prices
-   * and kept rules their state. A dropped symbol loses its open bucket, since
-   * its row may be gone.
-   */
+  /** Reads the enabled symbols and rules again. Kept symbols keep their prices and kept rules their state. */
   reload(): void {
     const history = this.deps.store.triggerHistory();
     const rules = this.deps.store.rules();
@@ -63,9 +53,7 @@ export class Monitor {
     // Removed and added again gives the symbol a new ID: it starts over.
     const ids = new Set(instruments.map((i) => i.id));
     for (const [k, t] of this.tracked) {
-      if (ids.has(t.instrument.id)) continue;
-      this.pending = this.pending.filter((sample) => sample.instrumentId !== t.instrument.id);
-      this.tracked.delete(k);
+      if (!ids.has(t.instrument.id)) this.tracked.delete(k);
     }
     for (const instrument of instruments) {
       const k = key(instrument.market, instrument.symbol);
@@ -87,7 +75,6 @@ export class Monitor {
         day: undefined,
         reference: undefined,
         retryReferenceAt: undefined,
-        bucket: undefined,
       });
     }
   }
@@ -150,7 +137,6 @@ export class Monitor {
     t.last = { price: event.price, timestamp: event.timestamp, volume: event.volume };
     t.window.push({ price: event.price, timestamp: event.timestamp });
     if (t.reference !== undefined) t.reference.dayHigh = maxDefined(t.reference.dayHigh, event.price);
-    this.sample(t, event);
     this.evaluate(t, t.last);
     return true;
   }
@@ -197,45 +183,9 @@ export class Monitor {
         }
         continue;
       }
+      // Only a fired alert changes the trigger history the database keeps.
       entry.state = state;
-      if (outcome !== 'hold') {
-        try {
-          this.deps.store.saveState(entry.rule.id, state, measurement.value, last.timestamp);
-        } catch (error) {
-          // The state in memory stays right. Only its copy for display is behind.
-          this.deps.log.error('rule state not saved', { rule: entry.rule.name, error: String(error) });
-        }
-      }
       if (outcome === 'suppress') this.deps.log.info('crossing within cooldown dropped', { rule: entry.rule.name });
-    }
-  }
-
-  private sample(t: Tracked, event: PriceEvent): void {
-    const recordedAt = Math.floor(event.timestamp / 1000) * 1000;
-    const bucket = t.bucket;
-    if (bucket?.recordedAt === recordedAt) {
-      bucket.price = event.price;
-      if (event.volume !== undefined) bucket.volume = (bucket.volume ?? 0) + event.volume;
-      return;
-    }
-    if (bucket !== undefined) this.pending.push(bucket);
-    t.bucket = { instrumentId: t.instrument.id, recordedAt, price: event.price, volume: event.volume };
-  }
-
-  /** Writes closed buckets. With `all`, also the open ones, for shutdown. */
-  flushPrices(all = false): void {
-    if (all) {
-      for (const t of this.tracked.values()) {
-        if (t.bucket !== undefined) this.pending.push(t.bucket);
-        t.bucket = undefined;
-      }
-    }
-    const samples = this.pending;
-    this.pending = [];
-    try {
-      this.deps.store.writePrices(samples);
-    } catch (error) {
-      this.deps.log.error('price samples not written', { count: samples.length, error: String(error) });
     }
   }
 }

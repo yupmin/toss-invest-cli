@@ -19,14 +19,14 @@ export function seededStore(seeds: Seed[], path = ':memory:'): AlertStore {
   const store = new AlertStore(path);
   for (const seed of seeds) {
     const currency = seed.market === 'US' ? 'USD' : 'KRW';
-    store.saveSymbol({ symbol: seed.symbol, name: null, market: seed.market, currency, enabled: true }, 0);
+    store.saveSymbol({ symbol: seed.symbol, name: null, market: seed.market, currency, enabled: true });
     const id = store.findSymbol(seed.symbol)?.id ?? 0;
     for (const alert of seed.alerts) {
       const input = { cooldownSeconds: DEFAULT_COOLDOWN_SECONDS, ...alert };
-      store.addRule(id, defaultRuleName(seed.symbol, input), input, 0);
+      store.addRule(id, defaultRuleName(seed.symbol, input), input);
     }
   }
-  store.syncWebhooks(['grok-bot'], 0);
+  store.syncWebhooks(['grok-bot']);
   return store;
 }
 
@@ -43,8 +43,12 @@ export function monitorFor(store: AlertStore, reference: Partial<DailyReference>
   return { monitor, alerts: () => alerts };
 }
 
+/** The recorded events in insertion order, with the event type and price read from the payload. */
 export function events(store: AlertStore): { event_type: string; price: number; payload: string }[] {
-  return store.db.prepare('SELECT event_type, price, payload FROM alert_events ORDER BY triggered_at').all() as never;
+  return store.db
+    .prepare(`SELECT payload ->> '$.eventType' AS event_type, payload ->> '$.price' AS price, payload
+      FROM alert_events ORDER BY rowid`)
+    .all() as never;
 }
 
 /** 2026-11-27 14:30:00Z, during the US session. */

@@ -231,8 +231,8 @@ describe('reload', () => {
     monitor.reload();
     expect(monitor.instruments().map((i) => i.symbol)).toEqual(['NVDA']);
 
-    store.saveSymbol({ symbol: 'AAPL', name: null, market: 'US', currency: 'USD', enabled: true }, 1);
-    store.addRule(1, 'NVDA PRICE GTE 198', { type: 'PRICE', operator: 'GTE', threshold: 198, cooldownSeconds: 0 }, 1);
+    store.saveSymbol({ symbol: 'AAPL', name: null, market: 'US', currency: 'USD', enabled: true });
+    store.addRule(1, 'NVDA PRICE GTE 198', { type: 'PRICE', operator: 'GTE', threshold: 198, cooldownSeconds: 0 });
     monitor.reload();
     expect(monitor.instruments().map((i) => i.symbol)).toEqual(['NVDA', 'AAPL']);
     monitor.handle(trade(197, 2)); // primes the new rule; GTE 195 stays in cooldown
@@ -244,8 +244,6 @@ describe('reload', () => {
     monitor.reload();
     expect(monitor.instruments().map((i) => i.symbol)).toEqual(['NVDA']);
     expect(monitor.handle(trade(151, 5, 'AAPL'))).toBe(false);
-    monitor.flushPrices(true); // the removed symbol's open bucket is not written
-    expect(store.db.prepare('SELECT DISTINCT instrument_id FROM price_history').all()).toEqual([{ instrument_id: 1 }]);
   });
 });
 

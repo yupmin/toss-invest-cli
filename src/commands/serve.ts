@@ -8,15 +8,15 @@ import { Monitor } from '../serve/monitor.js';
 import { grokBotWebhook, OutboxWorker, WEBHOOK_URL_ENV } from '../serve/outbox.js';
 import { createReferenceLoader } from '../serve/reference.js';
 import type { Instrument } from '../serve/domain.js';
-import { AlertStore, type Retention } from '../serve/store.js';
+import { AlertStore } from '../serve/store.js';
 import { TossTradeStream, type SocketLike } from '../serve/toss-stream.js';
 
-const PRICE_FLUSH_MS = 1000;
 const PURGE_MS = 3_600_000;
 /** How often serve checks the database for symbols and rules changed by `alert` commands. */
 const RELOAD_MS = 2000;
 const HEARTBEAT_MS = 60_000;
-const RETENTION: Retention = { priceHistoryDays: 7, webhookDeliveryDays: 90 };
+/** How long finished webhook deliveries are kept. */
+const DELIVERY_RETENTION_DAYS = 90;
 
 export interface DbOption {
   db?: string;
@@ -38,7 +38,7 @@ export async function serve(options: DbOption): Promise<void> {
 
   const dbPath = alertDbPath(cwd, options.db);
   const store = new AlertStore(dbPath);
-  store.syncWebhooks(webhooks.map((hook) => hook.name), now());
+  store.syncWebhooks(webhooks.map((hook) => hook.name));
 
   const outbox = new OutboxWorker({ store, log, fetch: (url, init) => fetch(url, init), webhooks, now, random: Math.random });
   const monitor = new Monitor({
@@ -104,17 +104,13 @@ export async function serve(options: DbOption): Promise<void> {
   };
   const purge = () => {
     try {
-      store.purge(now(), RETENTION);
+      store.purge(now(), DELIVERY_RETENTION_DAYS);
     } catch (error) {
       log.error('purge failed', { error: String(error) });
     }
   };
   purge();
-  const timers = [
-    setInterval(() => { monitor.flushPrices(); }, PRICE_FLUSH_MS),
-    setInterval(reload, RELOAD_MS),
-    setInterval(purge, PURGE_MS),
-  ];
+  const timers = [setInterval(reload, RELOAD_MS), setInterval(purge, PURGE_MS)];
   const shutdown = () => {
     log.info('shutting down');
     stream.stop();
@@ -129,7 +125,6 @@ export async function serve(options: DbOption): Promise<void> {
   for (const timer of timers) clearInterval(timer);
   process.off('SIGINT', shutdown);
   process.off('SIGTERM', shutdown);
-  monitor.flushPrices(true);
   await outbox.stop();
   store.close();
   log.info('stopped');

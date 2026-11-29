@@ -176,23 +176,23 @@ export class OutboxWorker {
     };
     const now = this.deps.now();
     if (result.kind === 'success') {
-      this.deps.store.finishDelivery(delivery.id, { status: 'SUCCESS', httpStatus: result.httpStatus, at: now });
+      this.deps.store.finishDelivery(delivery.id, { status: 'SUCCESS' });
       this.deps.log.info('webhook delivered', fields);
       return;
     }
     if (result.kind === 'retryable' && delivery.attemptCount <= MAX_RETRIES) {
       const nextRetryAt = now + retryDelayMs(delivery.attemptCount, this.deps.random);
-      this.deps.store.finishDelivery(delivery.id, { status: 'RETRY', httpStatus: result.httpStatus, error: result.error, nextRetryAt });
+      this.deps.store.finishDelivery(delivery.id, { status: 'RETRY', nextRetryAt });
       this.deps.log.warn('webhook failed, will retry', { ...fields, error: result.error, nextRetryAt });
       return;
     }
-    this.deps.store.finishDelivery(delivery.id, { status: 'FAILED', httpStatus: result.httpStatus, error: result.error });
+    this.deps.store.finishDelivery(delivery.id, { status: 'FAILED' });
     this.deps.log.error('webhook failed', { ...fields, error: result.error });
   }
 
   /** Fails a claimed delivery without sending it. */
   private fail(delivery: Delivery, error: string): void {
-    this.deps.store.finishDelivery(delivery.id, { status: 'FAILED', httpStatus: undefined, error });
+    this.deps.store.finishDelivery(delivery.id, { status: 'FAILED' });
     this.deps.log.error('webhook failed', { deliveryId: delivery.id, eventId: delivery.eventId, webhook: delivery.webhook, error });
   }
 }

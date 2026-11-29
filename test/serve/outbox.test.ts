@@ -37,7 +37,7 @@ function setup(responses: (number | Error)[], webhooks = WEBHOOKS) {
 }
 
 function delivery(store: AlertStore) {
-  return store.db.prepare('SELECT status, attempt_count, http_status FROM webhook_deliveries').get();
+  return store.db.prepare('SELECT status, attempt_count FROM webhook_deliveries').get();
 }
 
 describe('OutboxWorker', () => {
@@ -52,7 +52,7 @@ describe('OutboxWorker', () => {
       Authorization: 'Bearer grok-secret',
       'Idempotency-Key': (JSON.parse(event?.payload ?? '{}') as { eventId: string }).eventId,
     });
-    expect(delivery(store)).toEqual({ status: 'SUCCESS', attempt_count: 1, http_status: 200 });
+    expect(delivery(store)).toEqual({ status: 'SUCCESS', attempt_count: 1 });
   });
 
   it('accepts the key or the full header copied from Grok Bot', () => {
@@ -66,7 +66,7 @@ describe('OutboxWorker', () => {
   it('retries 429, 5xx and network errors after a backoff', async () => {
     const { store, worker, sent, advance } = setup([429, 503, new Error('socket hang up'), 204]);
     await worker.runOnce();
-    expect(delivery(store)).toMatchObject({ status: 'RETRY', attempt_count: 1, http_status: 429 });
+    expect(delivery(store)).toMatchObject({ status: 'RETRY', attempt_count: 1 });
     await worker.runOnce();
     expect(sent).toHaveLength(1); // not due yet
     for (const wait of [5000, 10_000, 20_000]) {
@@ -74,13 +74,13 @@ describe('OutboxWorker', () => {
       await worker.runOnce();
     }
     expect(sent).toHaveLength(4);
-    expect(delivery(store)).toEqual({ status: 'SUCCESS', attempt_count: 4, http_status: 204 });
+    expect(delivery(store)).toEqual({ status: 'SUCCESS', attempt_count: 4 });
   });
 
   it('fails a 4xx at once', async () => {
     const { store, worker, sent } = setup([400]);
     await worker.runOnce();
-    expect(delivery(store)).toEqual({ status: 'FAILED', attempt_count: 1, http_status: 400 });
+    expect(delivery(store)).toEqual({ status: 'FAILED', attempt_count: 1 });
     await worker.runOnce();
     expect(sent).toHaveLength(1);
   });
@@ -103,7 +103,7 @@ describe('OutboxWorker', () => {
     advance(10_000 + 30_000);
     await worker.runOnce();
     expect(sent).toHaveLength(1);
-    expect(delivery(store)).toEqual({ status: 'SUCCESS', attempt_count: 2, http_status: 200 });
+    expect(delivery(store)).toEqual({ status: 'SUCCESS', attempt_count: 2 });
   });
 
   it('fails a delivery whose last allowed attempt was lost to a crash', async () => {
@@ -138,7 +138,7 @@ describe('OutboxWorker', () => {
 describe('OutboxWorker with a disabled webhook', () => {
   it('keeps its deliveries waiting until the webhook is enabled again', async () => {
     const { store, worker, sent } = setup([200], []);
-    store.syncWebhooks([], 0);
+    store.syncWebhooks([]);
     await worker.runOnce();
     expect(sent).toHaveLength(0);
     expect(delivery(store)).toMatchObject({ status: 'PENDING', attempt_count: 0 });

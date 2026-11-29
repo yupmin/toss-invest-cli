@@ -130,7 +130,7 @@ export function createAlertCommand(deps: AlertDeps = defaultDeps): Command {
         if (record.enabled && others.length >= MAX_SUBSCRIPTIONS) {
           throw new Error(`At most ${String(MAX_SUBSCRIPTIONS)} symbols can be enabled. Disable or remove one first.`);
         }
-        return store.saveSymbol(record, deps.now());
+        return store.saveSymbol(record);
       });
       console.log(
         `${result === 'added' ? 'Added' : 'Updated'} ${record.symbol} (${record.name}, ${record.market}, ${record.currency}, ${record.enabled ? 'enabled' : 'disabled'})`,
@@ -192,7 +192,7 @@ export function createAlertCommand(deps: AlertDeps = defaultDeps): Command {
         const problem = ruleProblem(input);
         if (problem !== undefined) throw new Error(`Alert not added: ${problem}.`);
         const name = options.name ?? defaultRuleName(symbol, input);
-        const id = withStore(options, (store) => store.addRule(symbolIn(store, symbol).id, name, input, deps.now()));
+        const id = withStore(options, (store) => store.addRule(symbolIn(store, symbol).id, name, input));
         console.log(`Added alert ${String(id)} to ${symbol}: ${name}`);
       },
     );

@@ -24,18 +24,18 @@ A bookmark has a **key** (the identifier in every command: letters, digits, `_` 
 | `bookmark detach-item <key> <code>` | Removes one code. |
 | `bookmark destroy <key>` | Deletes the bookmark. |
 
-Codes are trimmed; in comma-separated lists, empty entries and repeats are dropped. `attach-item` looks every code up with the same API as `stock get` and adds only the codes it finds, spelled as the API returns them (`aapl` is stored as `AAPL`). A company name (`삼성전자`) or an unknown code is skipped with `<code> is not a stock code, not added`, so pass symbols ([symbols](output.md#symbols)). `update --items` replaces the list without this check; prefer `attach-item` for new codes.
+Codes are trimmed; in comma-separated lists, empty entries and repeats are dropped. `attach-item` looks every code up with the same API as `stock get` and adds only the codes it finds, spelled as the API returns them (`aapl` is stored as `AAPL`). A company name (`삼성전자`) or an unknown code is skipped with `<code> is not a stock code, not added`, so pass symbols ([symbols](output.md#symbols)). `update --items` replaces the list without this check ([replace](#changing-bookmarks)).
 
 ## Finding a bookmark
 
-Users often name a bookmark by its name ("삼성증권 IRP 북마크") rather than its key. Run `bookmark list` and match the `name` column, then use that row's `key`. When no name matches or several do, show the list and ask which one; do not guess.
+Users often name a bookmark by its name ("삼성증권 IRP 북마크") rather than its key. Run `bookmark list` and match the `name` column, then use that row's `key`. A partial name counts: "IRP 북마크" matches "삼성증권 IRP" when it is the only name that contains "IRP". When no name matches or several do, show the list and ask which one; do not guess.
 
 ## Data for a bookmark's stocks
 
 To answer about the stocks in a bookmark ("내 IRP 북마크 종목 현재가"):
 
 1. Find the key ([above](#finding-a-bookmark)) and run `bookmark show <key>`. The lines after `Name:` are the codes.
-2. Pass all codes in one call with `--symbols` (up to 200), for example `market-data prices --symbols 360750,458730,157450`. Add `stock get --symbols ...` when you need the stock names.
+2. Pass all codes in one call with `--symbols` (up to 200), for example `market-data prices --symbols 360750,458730,157450`. Add `stock get --symbols ...` when you need the stock names. Both return rows in their own order, not the order of `--symbols`, so join them by `symbol`.
 3. Answer as for any other read: follow [price time](answering.md#price-time) and end with the fetch time ([fetch time](answering.md#fetch-time)).
 
 A bookmark that shows `(no items)` has nothing to look up; say so instead of calling the API.
@@ -44,10 +44,13 @@ A bookmark that shows `(no items)` has nothing to look up; say so instead of cal
 
 Run `store`, `update`, `attach-item`, `detach-item` or `destroy` only when the user asks for that change. Reading a bookmark is not permission to edit it.
 
-- **Add vs. replace.** "Add X" is `attach-item`, which keeps the existing codes. `update --items` throws the old list away; use it only when the user asks to replace or reset the list, and say which codes will be dropped.
+**When to confirm first.** A change that only adds or renames (`store`, `attach-item`, `update --name`) or removes the one code the user named (`detach-item`) runs on the request itself. A change that drops codes the user did not name (`update --items`) or deletes a bookmark (`destroy`) cannot be undone: first tell the user the bookmark (name and key) and the codes that will be lost, and run it only after they say yes.
+
+- **Add.** "Add X" is `attach-item <key> <codes>`, which keeps the existing codes. It checks each code itself, so do not look codes up with `stock get` first.
+- **Replace.** "Change the list to X" is `update <key> --items <codes>`. `update` does not check codes, so check them first with `stock get --symbols <codes>` and drop any it does not return before confirming with the user.
 - **New bookmark.** When the user gives only a name such as "삼성증권 IRP", propose a key in letters, digits, `_` and `-` (for example `samsung-irp`) and pass the name with `--name`. To create a list with codes, run `store` and then `attach-item <key> <codes>`.
-- **Destroy** only the key the user named, after confirming it from `bookmark list` when the user referred to it by name. It cannot be undone.
-- **Companies to codes.** When the user names companies, look up their symbols first ([symbols](output.md#symbols)) and attach the codes, not the names. When `attach-item` reports a code as not a stock code, tell the user which ones were skipped instead of retrying with guesses.
+- **Destroy** only the bookmark the user named, after the confirmation above.
+- **Companies to codes.** When the user names companies ("삼성전자", "애플"), find their symbols first ([symbols](output.md#symbols)) and pass the codes, not the names. When `attach-item` reports a code as not a stock code, tell the user which ones were skipped instead of retrying with guesses.
 
 After a change, run `bookmark show <key>` and report the resulting list.
 

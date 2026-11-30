@@ -28,6 +28,8 @@ export interface BookmarkItem {
 export interface Bookmark {
   key: string;
   name: string;
+  deposit: number;
+  currency: Currency;
   createdAt: string;
   updatedAt: string;
   /** In the order they were added. */
@@ -40,8 +42,14 @@ export interface BookmarkSummary {
   itemCount: number;
 }
 
-export interface BookmarkChanges {
+/** Bookmark fields a command sets. A field left out keeps its value. */
+export interface BookmarkFields {
   name?: string;
+  deposit?: number;
+  currency?: Currency;
+}
+
+export interface BookmarkChanges extends BookmarkFields {
   /** The new set of symbols. Symbols that stay keep their fields. */
   symbols?: string[];
 }
@@ -85,7 +93,22 @@ const ITEM_FIELD_COLUMNS = {
 
 const ITEM_FIELDS = Object.keys(ITEM_FIELD_COLUMNS) as (keyof ItemFields)[];
 
-/** `[column, value]` for each field that is set. */
+/** The column each bookmark field is stored in. */
+const BOOKMARK_FIELD_COLUMNS = {
+  name: 'name',
+  deposit: 'deposit',
+  currency: 'currency',
+} as const satisfies Record<keyof Required<BookmarkFields>, string>;
+
+/** `[column, value]` for each bookmark field that is set. */
+export function bookmarkFieldColumns(fields: BookmarkFields): [string, number | string][] {
+  return (Object.keys(BOOKMARK_FIELD_COLUMNS) as (keyof BookmarkFields)[]).flatMap((field) => {
+    const value = fields[field];
+    return value === undefined ? [] : [[BOOKMARK_FIELD_COLUMNS[field], value]];
+  });
+}
+
+/** `[column, value]` for each item field that is set. */
 export function itemFieldColumns(fields: ItemFields): [string, number | string][] {
   return ITEM_FIELDS.flatMap((field) => {
     const value = fields[field];

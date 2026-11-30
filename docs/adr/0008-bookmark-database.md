@@ -38,6 +38,8 @@ ADR 0007 kept each bookmark as a JSON file in `.state-dir`. Users now want to re
   | `id` | `INTEGER PRIMARY KEY AUTOINCREMENT` | `BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY` |
   | `key` (unique) | `TEXT` | `VARCHAR(64)` |
   | `name` | `TEXT` | `VARCHAR(255)` |
+  | `deposit` (default `0`) | `REAL` | `DOUBLE` |
+  | `currency` (default `'USD'`) | `TEXT CHECK (... IN ('USD', 'KRW'))` | `ENUM('USD', 'KRW')` |
   | `created_at`, `updated_at` | `TEXT` (ISO 8601, UTC) | `DATETIME(3)` (UTC) |
 
   `bookmark_items`

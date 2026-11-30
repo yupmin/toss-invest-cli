@@ -9,7 +9,9 @@ import {
   openBookmarkRepository,
   withBookmarkRepository,
   type Bookmark,
+  type BookmarkChanges,
   type BookmarkRepository,
+  type Currency,
   type ItemFields,
 } from '../bookmark/repository.js';
 import { loadDatabaseConfig } from '../database/config.js';
@@ -102,6 +104,13 @@ function itemRows(bookmark: Bookmark) {
   }));
 }
 
+interface UpdateOptions {
+  name?: string;
+  items?: string[];
+  deposit?: number;
+  currency?: Currency;
+}
+
 const KEY_HELP = `bookmark key (${KEY_RULE})`;
 const SYMBOLS_HELP = 'stock code, or comma-separated codes (e.g. 005930,AAPL), in any case';
 
@@ -146,7 +155,7 @@ export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command
 
   bookmark
     .command('update')
-    .description("Change a bookmark's name, its stock codes, or both")
+    .description("Change a bookmark's name, deposit, currency, stock codes, or several")
     .argument('<key>', KEY_HELP, parseKey)
     .option('--name <name>', 'new display name ("" clears it)', parseName)
     .option(
@@ -154,10 +163,22 @@ export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command
       'replace the stock codes, comma-separated ("" clears them); codes that stay keep their fields',
       splitSymbols,
     )
-    .action(async (key: string, options: { name?: string; items?: string[] }) => {
-      const { name, items } = options;
-      if (name === undefined && items === undefined) {
-        throw new InvalidArgumentError('give --name, --items or both.');
+    .option('--deposit <number>', 'cash deposit (0 or more)', parseDecimalNumber)
+    .option(
+      '--currency <currency>',
+      `currency of the deposit: ${CURRENCIES.join(' or ')}`,
+      enumParser(CURRENCIES),
+    )
+    .action(async (key: string, options: UpdateOptions) => {
+      const { name, items, deposit, currency } = options;
+      const changes: BookmarkChanges = {
+        ...(name === undefined ? {} : { name }),
+        ...(deposit === undefined ? {} : { deposit }),
+        ...(currency === undefined ? {} : { currency }),
+        ...(items === undefined ? {} : { symbols: items }),
+      };
+      if (Object.keys(changes).length === 0) {
+        throw new InvalidArgumentError('give --name, --items, --deposit, --currency or several.');
       }
       await withBookmarkRepository(deps.openRepository, async (repository) => {
         await requireBookmark(repository, key);
@@ -167,12 +188,11 @@ export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command
             throw new Error(`Not stock codes: ${unknown.join(', ')}. Bookmark ${key} was not changed.`);
           }
         }
-        await repository.update(key, {
-          ...(name === undefined ? {} : { name }),
-          ...(items === undefined ? {} : { symbols: items }),
-        });
+        await repository.update(key, changes);
       });
       if (name !== undefined) console.log(`Updated bookmark ${key} name to "${name}"`);
+      if (deposit !== undefined) console.log(`Updated bookmark ${key} deposit to ${String(deposit)}`);
+      if (currency !== undefined) console.log(`Updated bookmark ${key} currency to ${currency}`);
       if (items !== undefined) console.log(`Updated bookmark ${key} items to [${items.join(', ')}]`);
     });
 
@@ -197,7 +217,9 @@ export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command
   addOutputOptions(
     bookmark
       .command('show')
-      .description("Print a bookmark's name and its items with quantity, currency and average cost")
+      .description(
+        "Print a bookmark's name, deposit and currency, and its items with quantity, currency and average cost",
+      )
       .argument('<key>', KEY_HELP, parseKey),
   ).action(async (key: string, options: OutputOptions) => {
     const found = await withBookmarkRepository(deps.openRepository, (repository) => requireBookmark(repository, key));
@@ -206,6 +228,8 @@ export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command
       const result = {
         key: found.key,
         name: found.name,
+        deposit: found.deposit,
+        currency: found.currency,
         'created-at': found.createdAt,
         'updated-at': found.updatedAt,
         items: itemRows(found),
@@ -213,8 +237,11 @@ export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command
       console.log(formatResult(result, options, deps.isTTY()));
       return;
     }
-    // A table or CSV lists the items; the table also names the bookmark.
-    if (format === 'table') console.log(`Name: ${found.name}`);
+    // A table or CSV lists the items; the table also names the bookmark and its deposit.
+    if (format === 'table') {
+      console.log(`Name: ${found.name}`);
+      console.log(`Deposit: ${String(found.deposit)} ${found.currency}`);
+    }
     console.log(formatResult(itemRows(found), options, deps.isTTY()));
   });
 

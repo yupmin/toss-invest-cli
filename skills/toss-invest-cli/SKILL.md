@@ -52,7 +52,7 @@ Account commands take `-a, --account <seq>`; without it the CLI uses `TOSS_INVES
 | A conditional order (trigger price, OCO, OTO) | `conditional-order create\|modify\|cancel` | [orders](references/orders.md) and [conditional orders](references/conditional-orders.md) (always) |
 | A table or CSV of the data | any read with `--format` | [output formats](references/output.md#formats) |
 | Setup, credentials, token, errors, API version | `config`, `auth`, `check-version` | [setup](references/setup.md) |
-| Their bookmarks (lists of stock codes with quantity, currency and average cost) | `bookmark list\|show`, `store`, `update`, `destroy`, `attach-item`, `update-item`, `detach-item`; `config database` | [bookmarks](references/bookmarks.md) |
+| Their bookmarks (lists of stock codes with quantity, currency and average cost, plus a cash deposit) | `bookmark list\|show`, `store`, `update`, `destroy`, `attach-item`, `update-item`, `detach-item`; `config database` | [bookmarks](references/bookmarks.md) |
 
 Commands take symbols, not company names: see [symbols](references/output.md#symbols).
 
@@ -68,7 +68,7 @@ Commands take symbols, not company names: see [symbols](references/output.md#sym
 ## 3. Read and answer
 
 - **Output contract**: the CLI prints only the response's `result`. Without a terminal (how you run it) the default format is JSON; read the fields that are actually in it, and do not invent field names. A command that returns no content prints nothing on stdout and `Done.` on stderr. Timestamps are shown in `TOSS_INVEST_TIMEZONE` (the system zone when unset). A REST response is a snapshot taken when the command ran, not a live feed: tell the user when the data was fetched and quote any timestamp in the response as returned. Details in [output](references/output.md#output-contract).
-- **Show only what was asked**, in the user's language. Report numbers as returned; if you derive a figure (a sum, a percentage), say so. Rates are fractions (`0.1516` is 15.16%). Before labelling a figure, check the scope it covers in [answering](references/answering.md).
+- **Show only what was asked**, in the user's language. Report numbers as returned; if you derive a figure (a sum, a percentage), say so. Rates are fractions (`0.1516` is 15.16%). Write dollars as `$123` and won as `123원` ([amounts](references/answering.md#amounts)). Before labelling a figure, check the scope it covers in [answering](references/answering.md).
 - **One page at a time**: list commands print one page and there is no option that reads them all. Check `hasNext` / `nextCursor` (or `nextUntil`, `nextBefore`) before totalling rows, and fetch the next page with `--cursor`, `--until` or `--before` ([pagination](references/output.md#pagination)).
 - **Reads retry by themselves** on 429, 502, 503, 504 and network errors; do not wrap a read in your own retry loop.
 

@@ -11,12 +11,14 @@ import {
 } from '../database/schema.js';
 import {
   bookmarkExists,
+  bookmarkFieldColumns,
   bookmarkMissing,
   diffSymbols,
   itemFieldColumns,
   itemInsertRows,
   toItem,
   type BookmarkRepository,
+  type Currency,
   type ItemFields,
 } from './repository.js';
 
@@ -142,8 +144,12 @@ function mysqlRepository(connection: Connection): BookmarkRepository {
     await run('DELETE FROM `bookmark_items` WHERE `bookmark_id` = ? AND `symbol` IN (?)', [id, symbols]);
   }
 
-  async function touch(id: number, at: Date) {
-    await run('UPDATE `bookmarks` SET `updated_at` = ? WHERE `id` = ?', [at, id]);
+  /** Sets `columns` and `updated_at` on the bookmark. */
+  async function touch(id: number, at: Date, columns: [string, number | string][] = []) {
+    await run(
+      `UPDATE \`bookmarks\` SET ${columns.map(([column]) => `${q(column)} = ?, `).join('')}\`updated_at\` = ? WHERE \`id\` = ?`,
+      [...columns.map(([, value]) => value), at, id],
+    );
   }
 
   return {
@@ -185,7 +191,7 @@ function mysqlRepository(connection: Connection): BookmarkRepository {
 
     find: async (key) => {
       const [row] = await rows(
-        'SELECT `id`, `name`, `created_at`, `updated_at` FROM `bookmarks` WHERE `key` = ?',
+        'SELECT `id`, `name`, `deposit`, `currency`, `created_at`, `updated_at` FROM `bookmarks` WHERE `key` = ?',
         [key],
       );
       if (row === undefined) return undefined;
@@ -196,6 +202,8 @@ function mysqlRepository(connection: Connection): BookmarkRepository {
       return {
         key,
         name: row.name as string,
+        deposit: row.deposit as number,
+        currency: row.currency as Currency,
         createdAt: toIso(row.created_at),
         updatedAt: toIso(row.updated_at),
         items: items.map((item) => toItem(item, toIso)),
@@ -217,9 +225,6 @@ function mysqlRepository(connection: Connection): BookmarkRepository {
       transaction(async () => {
         const id = await requireId(key);
         const at = new Date();
-        if (changes.name !== undefined) {
-          await run('UPDATE `bookmarks` SET `name` = ? WHERE `id` = ?', [changes.name, id]);
-        }
         if (changes.symbols !== undefined) {
           const current = (
             await rows('SELECT `symbol` FROM `bookmark_items` WHERE `bookmark_id` = ?', [id])
@@ -228,7 +233,7 @@ function mysqlRepository(connection: Connection): BookmarkRepository {
           await deleteItems(id, removed);
           await insertItems(id, added, {}, at);
         }
-        await touch(id, at);
+        await touch(id, at, bookmarkFieldColumns(changes));
       }),
 
     destroy: (key) =>

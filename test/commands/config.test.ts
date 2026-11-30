@@ -365,7 +365,7 @@ describe('config database generate', () => {
     const result = run(['database', 'generate']);
 
     await expect(result).rejects.toThrow(
-      '5 column mismatch(es). Fix those columns or drop the tables, then run generate again.',
+      '7 column mismatch(es). Fix those columns or drop the tables, then run generate again.',
     );
     const warn = vi.mocked(console.warn).mock.calls.map((call) => String(call[0]));
     const log = vi.mocked(console.log).mock.calls.map((call) => String(call[0]));
@@ -377,6 +377,8 @@ describe('config database generate', () => {
     expect(warn).toEqual([
       '  bookmarks.key: NULL, expected TEXT NOT NULL',
       '  bookmarks.name: type INTEGER, expected TEXT NOT NULL',
+      '  bookmarks.deposit: missing, expected REAL NOT NULL DEFAULT 0',
+      "  bookmarks.currency: missing, expected TEXT NOT NULL DEFAULT 'USD'",
       '  bookmarks.created_at: missing, expected TEXT NOT NULL',
       '  bookmarks.updated_at: missing, expected TEXT NOT NULL',
       '  bookmarks.extra: unexpected column',

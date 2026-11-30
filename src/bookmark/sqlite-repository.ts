@@ -13,12 +13,14 @@ import {
 } from '../database/schema.js';
 import {
   bookmarkExists,
+  bookmarkFieldColumns,
   bookmarkMissing,
   diffSymbols,
   itemFieldColumns,
   itemInsertRows,
   toItem,
   type BookmarkRepository,
+  type Currency,
   type ItemFields,
 } from './repository.js';
 
@@ -133,8 +135,14 @@ function sqliteRepository(db: DatabaseSync): BookmarkRepository {
     for (const symbol of symbols) statement.run(id, symbol);
   }
 
-  function touch(id: number, at: string) {
-    run('UPDATE "bookmarks" SET "updated_at" = ? WHERE "id" = ?', at, id);
+  /** Sets `columns` and `updated_at` on the bookmark. */
+  function touch(id: number, at: string, columns: [string, number | string][] = []) {
+    run(
+      `UPDATE "bookmarks" SET ${columns.map(([column]) => `${q(column)} = ?, `).join('')}"updated_at" = ? WHERE "id" = ?`,
+      ...columns.map(([, value]) => value),
+      at,
+      id,
+    );
   }
 
   return {
@@ -174,7 +182,9 @@ function sqliteRepository(db: DatabaseSync): BookmarkRepository {
 
     find: (key) => {
       const row = db
-        .prepare('SELECT "id", "name", "created_at", "updated_at" FROM "bookmarks" WHERE "key" = ?')
+        .prepare(
+          'SELECT "id", "name", "deposit", "currency", "created_at", "updated_at" FROM "bookmarks" WHERE "key" = ?',
+        )
         .get(key);
       if (row === undefined) return Promise.resolve(undefined);
       const items = all(
@@ -185,6 +195,8 @@ function sqliteRepository(db: DatabaseSync): BookmarkRepository {
       return Promise.resolve({
         key,
         name: row.name as string,
+        deposit: row.deposit as number,
+        currency: row.currency as Currency,
         createdAt: toIso(row.created_at),
         updatedAt: toIso(row.updated_at),
         items: items.map((item) => toItem(item, toIso)),
@@ -209,9 +221,6 @@ function sqliteRepository(db: DatabaseSync): BookmarkRepository {
       transaction(() => {
         const id = requireId(key);
         const at = now();
-        if (changes.name !== undefined) {
-          run('UPDATE "bookmarks" SET "name" = ? WHERE "id" = ?', changes.name, id);
-        }
         if (changes.symbols !== undefined) {
           const current = all('SELECT "symbol" FROM "bookmark_items" WHERE "bookmark_id" = ?', id).map(
             (row) => row.symbol as string,
@@ -220,7 +229,7 @@ function sqliteRepository(db: DatabaseSync): BookmarkRepository {
           deleteItems(id, removed);
           insertItems(id, added, {}, at);
         }
-        touch(id, at);
+        touch(id, at, bookmarkFieldColumns(changes));
       }),
 
     destroy: (key) =>

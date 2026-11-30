@@ -82,6 +82,8 @@ async function run(args: string[], isTTY = false) {
 interface Shown {
   key: string;
   name: string;
+  deposit: number;
+  currency: string;
   'created-at': string;
   'updated-at': string;
   items: {
@@ -215,14 +217,38 @@ describe('bookmark store and destroy', () => {
     expect(await content('tech')).toEqual({ name: 'Tech', items: ['005930'] });
   });
 
-  it('update requires --name or --items and an existing key', async () => {
+  it('update requires a change and an existing key', async () => {
     await run(['store', 'tech', '--name', 'Tech']);
 
-    await expect(run(['update', 'tech'])).rejects.toThrow('give --name, --items or both.');
+    await expect(run(['update', 'tech'])).rejects.toThrow(
+      'give --name, --items, --deposit, --currency or several.',
+    );
     await expect(run(['update', 'nope', '--name', 'X'])).rejects.toThrow(
       'Bookmark nope does not exist',
     );
     expect(await content('tech')).toEqual({ name: 'Tech', items: [] });
+  });
+
+  it('starts with a 0 USD deposit, and update sets the deposit and currency alone', async () => {
+    await run(['store', 'tech', '--name', 'Tech', '--items', 'AAPL']);
+    const before = await show('tech');
+    expect([before.deposit, before.currency]).toEqual([0, 'USD']);
+
+    const updated = await run(['update', 'tech', '--deposit', '1500.5', '--currency', 'KRW']);
+
+    expect(updated.out).toEqual([
+      'Updated bookmark tech deposit to 1500.5',
+      'Updated bookmark tech currency to KRW',
+    ]);
+    const after = await show('tech');
+    expect([after.name, after.deposit, after.currency]).toEqual(['Tech', 1500.5, 'KRW']);
+    expect(after.items.map((item) => item.symbol)).toEqual(['AAPL']);
+    expect(after['updated-at'] > before['updated-at']).toBe(true);
+
+    await run(['update', 'tech', '--deposit', '0']);
+    expect((await show('tech')).deposit).toBe(0);
+    await expect(run(['update', 'tech', '--currency', 'EUR'])).rejects.toThrow();
+    await expect(run(['update', 'tech', '--deposit', '-1'])).rejects.toThrow();
   });
 
   it('stores an empty name when --name is omitted', async () => {
@@ -484,6 +510,8 @@ describe('bookmark show', () => {
     expect(shown).toEqual({
       key: 'tech',
       name: 'Tech',
+      deposit: 0,
+      currency: 'USD',
       'created-at': expect.stringMatching(/^\d{4}-\d\d-\d\dT/) as unknown,
       'updated-at': expect.stringMatching(/^\d{4}-\d\d-\d\dT/) as unknown,
       items: [
@@ -499,6 +527,7 @@ describe('bookmark show', () => {
 
     expect((await run(['show', 'tech'], true)).out).toEqual([
       'Name: Tech',
+      'Deposit: 0 USD',
       'symbol  quantity  currency  average-cost\n' +
         '------  --------  --------  ------------\n' +
         'AAPL    1.5       USD       0',
@@ -512,7 +541,7 @@ describe('bookmark show', () => {
   it('says when there are no items', async () => {
     await run(['store', 'tech', '--name', 'Tech']);
 
-    expect((await run(['show', 'tech'], true)).out).toEqual(['Name: Tech', '(no rows)']);
+    expect((await run(['show', 'tech'], true)).out).toEqual(['Name: Tech', 'Deposit: 0 USD', '(no rows)']);
     expect((await show('tech')).items).toEqual([]);
   });
 

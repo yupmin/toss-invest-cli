@@ -39,6 +39,8 @@ export const TABLES: readonly TableSpec[] = [
       { name: 'id', kind: 'id' },
       { name: 'key', kind: 'string', length: KEY_MAX_LENGTH },
       { name: 'name', kind: 'string', length: NAME_MAX_LENGTH },
+      { name: 'deposit', kind: 'float', default: 0 },
+      { name: 'currency', kind: 'currency', default: 'USD' satisfies Currency },
       ...timestamps,
     ],
     unique: [['key']],

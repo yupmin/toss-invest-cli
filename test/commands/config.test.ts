@@ -50,7 +50,9 @@ function fakePrompts(answers: string[], zone?: string) {
     asked.push(message);
     for (let answer = answers.shift(); answer !== undefined; answer = answers.shift()) {
       const result = validate(answer);
-      if (result === true) return Promise.resolve(answer);
+      if (result === true) {
+        return Promise.resolve(answer);
+      }
       rejections.push(result);
     }
     return Promise.reject(new Error(`no valid answer for ${message}`));

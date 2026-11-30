@@ -15,7 +15,9 @@ export interface OutputOptions {
 
 function parseColumns(value: string): string[] {
   const names = value.split(',').map((name) => name.trim()).filter((name) => name !== '');
-  if (names.length === 0) throw new InvalidArgumentError('give at least one column name.');
+  if (names.length === 0) {
+    throw new InvalidArgumentError('give at least one column name.');
+  }
   return names;
 }
 
@@ -35,7 +37,9 @@ type Row = Record<string, unknown>;
 const PATH_STEP = /\.([^.[\]]+)|\[(\d+)\]/gy;
 
 export function selectPath(result: unknown, path: string): unknown {
-  if (!path.startsWith('$')) throw new Error(`JSON path must start with $: ${path}`);
+  if (!path.startsWith('$')) {
+    throw new Error(`JSON path must start with $: ${path}`);
+  }
   let node = result;
   PATH_STEP.lastIndex = 1;
   for (let match = PATH_STEP.exec(path); match !== null; match = PATH_STEP.exec(path)) {
@@ -45,9 +49,13 @@ export function selectPath(result: unknown, path: string): unknown {
       throw new Error(`JSON path ${path} not found in the result`);
     }
     node = (node as Record<string | number, unknown>)[step];
-    if (PATH_STEP.lastIndex === path.length) return node;
+    if (PATH_STEP.lastIndex === path.length) {
+      return node;
+    }
   }
-  if (path.length > 1) throw new Error(`Unsupported JSON path: ${path}`);
+  if (path.length > 1) {
+    throw new Error(`Unsupported JSON path: ${path}`);
+  }
   return node;
 }
 
@@ -65,13 +73,19 @@ function columnsOf(rows: Row[], only?: string[]): string[] {
 }
 
 function pick(value: unknown, columns: string[]): unknown {
-  if (!isRecord(value)) return value;
+  if (!isRecord(value)) {
+    return value;
+  }
   return Object.fromEntries(columns.filter((column) => column in value).map((column) => [column, value[column]]));
 }
 
 function cell(value: unknown): string {
-  if (typeof value === 'object' && value !== null) return '[object]';
-  if (typeof value === 'string') return value;
+  if (typeof value === 'object' && value !== null) {
+    return '[object]';
+  }
+  if (typeof value === 'string') {
+    return value;
+  }
   if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') {
     return String(value);
   }
@@ -82,7 +96,9 @@ const DOUBLE_WIDTH_CHAR = /[ᄀ-ᅟ⺀-꓏가-힣豈-﫿︰-﹏＀-｠￠-￦]/u
 
 function displayWidth(text: string): number {
   let width = 0;
-  for (const char of text) width += DOUBLE_WIDTH_CHAR.test(char) ? 2 : 1;
+  for (const char of text) {
+    width += DOUBLE_WIDTH_CHAR.test(char) ? 2 : 1;
+  }
   return width;
 }
 
@@ -91,7 +107,9 @@ function pad(text: string, width: number): string {
 }
 
 function renderTable(rows: Row[], only?: string[]): string {
-  if (rows.length === 0) return '(no rows)';
+  if (rows.length === 0) {
+    return '(no rows)';
+  }
   const columns = columnsOf(rows, only);
   const body = rows.map((row) => columns.map((column) => cell(row[column])));
   const widths = columns.map((column, i) =>
@@ -107,7 +125,9 @@ function csvField(text: string): string {
 }
 
 function renderCsv(rows: Row[], only?: string[]): string {
-  if (rows.length === 0) return '';
+  if (rows.length === 0) {
+    return '';
+  }
   const columns = columnsOf(rows, only);
   return [columns, ...rows.map((row) => columns.map((column) => cell(row[column])))]
     .map((fields) => fields.map(csvField).join(','))

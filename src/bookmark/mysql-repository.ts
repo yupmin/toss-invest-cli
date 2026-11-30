@@ -58,7 +58,9 @@ function createStatement(table: TableSpec): string {
   const columns = table.columns.map((column) => {
     const { constraint } = TYPES[column.kind];
     const parts = [q(column.name), COLUMN_TYPES.sqlType(column), columnConstraints(column)];
-    if (constraint !== undefined) parts.push(constraint);
+    if (constraint !== undefined) {
+      parts.push(constraint);
+    }
     return parts.join(' ');
   });
   const unique = table.unique.map((names) => `UNIQUE KEY (${names.map(q).join(', ')})`);
@@ -96,7 +98,9 @@ export async function openMysqlRepository(config: MysqlConfig): Promise<Bookmark
   try {
     return mysqlRepository(await createConnection({ ...options, ssl: { rejectUnauthorized: false } }));
   } catch (error) {
-    if ((error as { code?: unknown }).code !== 'HANDSHAKE_NO_SSL_SUPPORT') throw error;
+    if ((error as { code?: unknown }).code !== 'HANDSHAKE_NO_SSL_SUPPORT') {
+      throw error;
+    }
     // Without TLS, a caching_sha2_password login needs the server's RSA public key, and mysql2
     // refuses to fetch it unless allowPublicKeyRetrieval is set. Trusting that unverified key is
     // the same exposure as the unverified certificate above.
@@ -129,19 +133,25 @@ function mysqlRepository(connection: Connection): BookmarkRepository {
 
   async function requireId(key: string): Promise<number> {
     const id = await lockId(key);
-    if (id === undefined) throw bookmarkMissing(key);
+    if (id === undefined) {
+      throw bookmarkMissing(key);
+    }
     return id;
   }
 
   // mysql2 expands `VALUES ?` with an array of rows, and `IN (?)` with an array.
   async function insertItems(id: number, symbols: readonly string[], fields: ItemFields, at: Date) {
-    if (symbols.length === 0) return;
+    if (symbols.length === 0) {
+      return;
+    }
     const { columns, rows: values } = itemInsertRows(id, symbols, fields, at);
     await run(`INSERT INTO \`bookmark_items\` (${columns.map(q).join(', ')}) VALUES ?`, [values]);
   }
 
   async function deleteItems(id: number, symbols: readonly string[]) {
-    if (symbols.length === 0) return;
+    if (symbols.length === 0) {
+      return;
+    }
     await run('DELETE FROM `bookmark_items` WHERE `bookmark_id` = ? AND `symbol` IN (?)', [id, symbols]);
   }
 
@@ -189,7 +199,9 @@ function mysqlRepository(connection: Connection): BookmarkRepository {
         'SELECT `id`, `name`, `deposit`, `currency`, `created_at`, `updated_at` FROM `bookmarks` WHERE `key` = ?',
         [key],
       );
-      if (row === undefined) return undefined;
+      if (row === undefined) {
+        return undefined;
+      }
       const items = await rows(
         'SELECT `symbol`, `quantity`, `currency`, `average_cost`, `created_at`, `updated_at` FROM `bookmark_items` WHERE `bookmark_id` = ? ORDER BY `id`',
         [row.id],
@@ -199,7 +211,9 @@ function mysqlRepository(connection: Connection): BookmarkRepository {
 
     create: (key, name, symbols) =>
       transaction(async () => {
-        if ((await lockId(key)) !== undefined) throw bookmarkExists(key);
+        if ((await lockId(key)) !== undefined) {
+          throw bookmarkExists(key);
+        }
         const at = new Date();
         const { insertId } = await run(
           'INSERT INTO `bookmarks` (`key`, `name`, `created_at`, `updated_at`) VALUES (?, ?, ?, ?)',

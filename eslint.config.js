@@ -16,6 +16,9 @@ export default defineConfig(
         tsconfigRootDir: import.meta.dirname,
       },
     },
+    rules: {
+      curly: ['error', 'all'],
+    },
   },
   {
     files: ['**/*.js'],

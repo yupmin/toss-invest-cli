@@ -39,7 +39,9 @@ export function accountHeader(
 }
 
 function resolveAccount(option: number | undefined, deps: AccountScopedDeps): number {
-  if (option !== undefined) return option;
+  if (option !== undefined) {
+    return option;
+  }
   const saved = deps.defaultAccount();
   if (saved === undefined) {
     throw new Error(

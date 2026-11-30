@@ -35,7 +35,9 @@ const ACCOUNTS_REQUEST = { method: 'GET', path: '/api/v1/accounts' } as const;
 
 async function selectDefaultAccount(deps: AccountDeps): Promise<void> {
   const { result } = await callApi<{ result: Account[] }>(ACCOUNTS_REQUEST, deps.context());
-  if (result.length === 0) throw new Error('No accounts found for this client.');
+  if (result.length === 0) {
+    throw new Error('No accounts found for this client.');
+  }
   const seq = await deps.select(
     'Default account:',
     result.map((account) => ({

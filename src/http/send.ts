@@ -43,7 +43,9 @@ function backoffMs(attempt: number, random: () => number): number {
 
 function retryAfterMs(response: Response): number | undefined {
   const header = response.headers.get('retry-after');
-  if (header === null || header.trim() === '') return undefined;
+  if (header === null || header.trim() === '') {
+    return undefined;
+  }
   const seconds = Number(header);
   return Number.isFinite(seconds) && seconds >= 0 ? seconds * 1000 : undefined;
 }
@@ -67,7 +69,9 @@ export function retryDelayMs(
     if (outcome.status === 429) {
       return retryAfterMs(outcome) ?? backoffMs(attempt, random);
     }
-    if (!RETRYABLE_GET_STATUSES.has(outcome.status)) return undefined;
+    if (!RETRYABLE_GET_STATUSES.has(outcome.status)) {
+      return undefined;
+    }
   }
   return method === 'GET' ? backoffMs(attempt, random) : undefined;
 }
@@ -75,14 +79,18 @@ export function retryDelayMs(
 function buildUrl(baseUrl: string, request: SendRequest): URL {
   const url = new URL(request.path, baseUrl);
   for (const [key, value] of Object.entries(request.query ?? {})) {
-    if (value !== undefined) url.searchParams.append(key, String(value));
+    if (value !== undefined) {
+      url.searchParams.append(key, String(value));
+    }
   }
   return url;
 }
 
 function buildInit(request: SendRequest): RequestInit {
   const headers: Record<string, string> = { Accept: 'application/json', ...request.headers };
-  if (request.token !== undefined) headers.Authorization = `Bearer ${request.token}`;
+  if (request.token !== undefined) {
+    headers.Authorization = `Bearer ${request.token}`;
+  }
   const init: RequestInit = { method: request.method, headers };
   if (request.form !== undefined) {
     // fetch sets Content-Type: application/x-www-form-urlencoded for this body.
@@ -131,14 +139,18 @@ export async function send<T>(
         ? retryDelayMs(tries, outcome, request.method, deps.random)
         : undefined;
     if (wait === undefined) {
-      if (!(outcome instanceof Response)) throw networkError(outcome);
+      if (!(outcome instanceof Response)) {
+        throw networkError(outcome);
+      }
       throw parseErrorResponse(
         outcome.status,
         await outcome.text(),
         outcome.headers.get('x-request-id') ?? undefined,
       );
     }
-    if (outcome instanceof Response) await outcome.body?.cancel();
+    if (outcome instanceof Response) {
+      await outcome.body?.cancel();
+    }
     await deps.sleep(wait);
   }
 }

@@ -33,21 +33,27 @@ const SYMBOLS_PER_REQUEST = 200;
 
 async function lookUpSymbols(symbols: string[], ctx: ApiContext): Promise<Set<string>> {
   const found = new Set<string>();
-  if (symbols.length === 0) return found;
+  if (symbols.length === 0) {
+    return found;
+  }
   for (let start = 0; start < symbols.length; start += SYMBOLS_PER_REQUEST) {
     const batch = symbols.slice(start, start + SYMBOLS_PER_REQUEST).join(',');
     const response = await callApi<{ result: { symbol: string }[] }>(
       { method: 'GET', path: '/api/v1/stocks', query: { symbols: batch } },
       ctx,
     );
-    for (const { symbol } of response.result) found.add(symbol.toUpperCase());
+    for (const { symbol } of response.result) {
+      found.add(symbol.toUpperCase());
+    }
   }
   return found;
 }
 
 /** The codes the stocks API does not know, in the order given. Needs credentials only for a non-empty list. */
 async function unknownSymbols(symbols: string[], context: () => ApiContext): Promise<string[]> {
-  if (symbols.length === 0) return [];
+  if (symbols.length === 0) {
+    return [];
+  }
   const found = await lookUpSymbols(
     symbols.filter((symbol) => BOOKMARK_ITEM.test(symbol)),
     context(),
@@ -58,7 +64,9 @@ async function unknownSymbols(symbols: string[], context: () => ApiContext): Pro
 const KEY_RULE = `1 to ${String(KEY_MAX_LENGTH)} letters, digits, _ and -`;
 
 function parseKey(value: string): string {
-  if (!BOOKMARK_KEY.test(value)) throw new InvalidArgumentError(`use ${KEY_RULE}.`);
+  if (!BOOKMARK_KEY.test(value)) {
+    throw new InvalidArgumentError(`use ${KEY_RULE}.`);
+  }
   return value;
 }
 
@@ -77,7 +85,9 @@ function splitSymbols(value: string): string[] {
 
 function parseSymbols(value: string): string[] {
   const symbols = splitSymbols(value);
-  if (symbols.length === 0) throw new InvalidArgumentError('give at least one stock code.');
+  if (symbols.length === 0) {
+    throw new InvalidArgumentError('give at least one stock code.');
+  }
   return symbols;
 }
 
@@ -108,7 +118,9 @@ const SYMBOLS_HELP = 'stock code, or comma-separated codes (e.g. 005930,AAPL), i
 export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command {
   async function requireBookmark(repository: BookmarkRepository, key: string): Promise<Bookmark> {
     const bookmark = await repository.find(key);
-    if (bookmark === undefined) throw bookmarkMissing(key);
+    if (bookmark === undefined) {
+      throw bookmarkMissing(key);
+    }
     return bookmark;
   }
 
@@ -138,7 +150,9 @@ export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command
     .action(async (key: string, options: { name: string; items?: string[] }) => {
       const symbols = options.items ?? [];
       await withBookmarkRepository(deps.openRepository, async (repository) => {
-        if ((await repository.find(key)) !== undefined) throw bookmarkExists(key);
+        if ((await repository.find(key)) !== undefined) {
+          throw bookmarkExists(key);
+        }
         const unknown = await unknownSymbols(symbols, deps.context);
         if (unknown.length > 0) {
           throw new Error(`Not stock codes: ${unknown.join(', ')}. Bookmark ${key} was not created.`);
@@ -146,7 +160,9 @@ export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command
         await repository.create(key, options.name, symbols);
       });
       console.log(`Created bookmark ${key}${options.name === '' ? '' : ` (${options.name})`}`);
-      if (symbols.length > 0) console.log(`Bookmark ${key} items: [${symbols.join(', ')}]`);
+      if (symbols.length > 0) {
+        console.log(`Bookmark ${key} items: [${symbols.join(', ')}]`);
+      }
     });
 
   bookmark
@@ -181,10 +197,18 @@ export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command
         }
         await repository.update(key, changes);
       });
-      if (name !== undefined) console.log(`Updated bookmark ${key} name to "${name}"`);
-      if (deposit !== undefined) console.log(`Updated bookmark ${key} deposit to ${String(deposit)}`);
-      if (currency !== undefined) console.log(`Updated bookmark ${key} currency to ${currency}`);
-      if (items !== undefined) console.log(`Updated bookmark ${key} items to [${items.join(', ')}]`);
+      if (name !== undefined) {
+        console.log(`Updated bookmark ${key} name to "${name}"`);
+      }
+      if (deposit !== undefined) {
+        console.log(`Updated bookmark ${key} deposit to ${String(deposit)}`);
+      }
+      if (currency !== undefined) {
+        console.log(`Updated bookmark ${key} currency to ${currency}`);
+      }
+      if (items !== undefined) {
+        console.log(`Updated bookmark ${key} items to [${items.join(', ')}]`);
+      }
     });
 
   bookmark
@@ -259,10 +283,14 @@ export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command
           toAdd.push(symbol);
         }
       }
-      if (toAdd.length > 0) await repository.attachItems(key, toAdd, options);
+      if (toAdd.length > 0) {
+        await repository.attachItems(key, toAdd, options);
+      }
       return toAdd;
     });
-    for (const symbol of added) console.log(`Added ${symbol} to bookmark ${key}`);
+    for (const symbol of added) {
+      console.log(`Added ${symbol} to bookmark ${key}`);
+    }
   });
 
   addItemFieldOptions(
@@ -285,7 +313,9 @@ export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command
       }
       await repository.updateItems(key, symbols, options);
     });
-    for (const symbol of symbols) console.log(`Updated ${symbol} in bookmark ${key}`);
+    for (const symbol of symbols) {
+      console.log(`Updated ${symbol} in bookmark ${key}`);
+    }
   });
 
   bookmark
@@ -304,10 +334,14 @@ export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command
             console.warn(`${symbol} is not in bookmark ${key}`);
           }
         }
-        if (toRemove.length > 0) await repository.detachItems(key, toRemove);
+        if (toRemove.length > 0) {
+          await repository.detachItems(key, toRemove);
+        }
         return toRemove;
       });
-      for (const symbol of removed) console.log(`Removed ${symbol} from bookmark ${key}`);
+      for (const symbol of removed) {
+        console.log(`Removed ${symbol} from bookmark ${key}`);
+      }
     });
 
   return bookmark;

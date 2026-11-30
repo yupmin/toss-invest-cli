@@ -93,7 +93,9 @@ export function localizeDateTimes(value: unknown, timeZone: string): unknown {
   if (typeof value === 'string') {
     return ISO_DATE_TIME.test(value) ? formatIso(Date.parse(value), timeZone) : value;
   }
-  if (Array.isArray(value)) return value.map((item: unknown) => localizeDateTimes(item, timeZone));
+  if (Array.isArray(value)) {
+    return value.map((item: unknown) => localizeDateTimes(item, timeZone));
+  }
   if (typeof value === 'object' && value !== null) {
     return Object.fromEntries(
       Object.entries(value).map(([key, item]) => [key, localizeDateTimes(item, timeZone)]),

@@ -7,6 +7,7 @@ A number is only right for the scope it was calculated over, so check what a fie
 ## Contents
 
 - [Rates](#rates)
+- [Amounts](#amounts)
 - [Holdings summary vs. items](#holdings-summary-vs-items)
 - [After-cost figures](#after-cost-figures)
 - [USD with KRW](#usd-with-krw)
@@ -17,6 +18,10 @@ A number is only right for the scope it was calculated over, so check what a fie
 ## Rates
 
 Rates are fractions: `0.1516` means 15.16%.
+
+## Amounts
+
+Write a USD amount as `$` before the number (`$123`, `$1,234.56`) and a KRW amount as the number followed by `원` (`123원`, `1,850,000원`), in prose and in every table cell, never `USD 123`, `123 USD`, `₩123` or `123 KRW`. A note that all amounts are in dollars, or a unit in the column header, does not replace the symbol on each amount. Use thousands separators. A negative amount keeps the sign in front: `-$12.30`, `-5,000원`. The currency comes from the field (`krw`/`usd`, an item's `currency`, a bookmark's `currency`), not from the market a symbol trades in. Leave currency codes as they are inside commands and option values (`--currency KRW`).
 
 ## Holdings summary vs. items
 
@@ -31,12 +36,12 @@ At the top of `asset`, amounts are split by currency (`krw` for Korean stocks, `
 
 ## USD with KRW
 
-Show a USD amount together with its KRW value, keeping the original figure first, for example `USD 1,234.56 (약 1,850,000원)`. The dollar figure is the one the account actually holds, so neither replaces the other.
+Show a USD amount together with its KRW value, keeping the original figure first, for example `$1,234.56 (약 1,850,000원)`. The dollar figure is the one the account actually holds, so neither replaces the other.
 
 - Fetch the rate once per answer with `toss-invest-cli market-info exchange-rate --base USD --quote KRW` and multiply by `midRate` (the standard mid rate; `rate` is the buying rate that applies when exchanging).
 - State the rate you used once, and that the KRW values are derived from a reference rate that can differ from the rate applied to a real order or exchange.
 - For a past transaction, use that row's own `exchangeRate` (KRW per 1 USD) when it is not `null`, because the current rate would misstate what was received then. `--date-time <time with offset>` returns the rate at a past time; say when you used it instead.
-- Per-share prices in a long table can stay in USD only; convert the amounts and totals the user will act on. Skip the conversion when the user asks for dollars only.
+- Per-share prices in a long table can stay in dollars only (still written `$356.03`); convert the amounts and totals the user will act on. Skip the conversion when the user asks for dollars only.
 
 ## Price time
 

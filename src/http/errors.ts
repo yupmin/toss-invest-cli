@@ -85,6 +85,17 @@ export function networkError(error: Error): TossApiError {
   });
 }
 
+/**
+ * The error's message. An empty one, such as a refused connection to several
+ * addresses, falls back to the error's code, then its name.
+ */
+export function errorMessage(error: unknown): string {
+  if (!(error instanceof Error)) return String(error);
+  if (error.message !== '') return error.message;
+  const { code } = error as { code?: unknown };
+  return typeof code === 'string' ? code : error.name;
+}
+
 /** One-line message for the CLI. No stack trace. */
 export function formatError(error: unknown): string {
   if (error instanceof TossApiError) {
@@ -93,5 +104,5 @@ export function formatError(error: unknown): string {
     if (error.requestId !== undefined) details.push(`requestId: ${error.requestId}`);
     return `Error: ${error.message} (${details.join(', ')})`;
   }
-  return `Error: ${error instanceof Error ? error.message : String(error)}`;
+  return `Error: ${errorMessage(error)}`;
 }

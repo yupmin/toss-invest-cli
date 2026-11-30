@@ -34,6 +34,10 @@ export function parseDecimal(value: string): string {
   return value;
 }
 
+export function parseDecimalNumber(value: string): number {
+  return Number(parseDecimal(value));
+}
+
 export function enumParser<T extends string>(values: readonly T[]): (value: string) => T {
   return (value) => {
     const upper = value.toUpperCase();

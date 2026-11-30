@@ -1,12 +1,16 @@
-import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import type { Command } from 'commander';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  checkDatabase as realCheckDatabase,
   createConfigCommand,
   type ConfigDeps,
   type Validate,
 } from '../../src/commands/config.js';
+import type { DatabaseConfig } from '../../src/database/config.js';
 import { ENV_KEYS } from '../../src/config/env.js';
 
 let dir: string;
@@ -17,10 +21,17 @@ function clearEnv(): void {
   }
 }
 
+let checkDatabase: ConfigDeps['checkDatabase'];
+
 beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), 'toss-config-'));
   clearEnv();
+  checkDatabase = realCheckDatabase;
 });
+
+function allCommands(command: Command): Command[] {
+  return [command, ...command.commands.flatMap(allCommands)];
+}
 
 afterEach(async () => {
   clearEnv();
@@ -61,8 +72,9 @@ async function run(args: string[], answers: string[] = [], zone?: string) {
     cwd: () => dir,
     prompt: prompts.prompt,
     systemTimeZone: () => 'Asia/Seoul',
+    checkDatabase: (config) => checkDatabase(config),
   });
-  for (const each of [command, ...command.commands]) {
+  for (const each of allCommands(command)) {
     each.exitOverride().configureOutput({ writeErr: () => undefined });
   }
   await command.parseAsync(args, { from: 'user' });
@@ -215,5 +227,193 @@ describe('config set and unset', () => {
       await expect(run([...args])).rejects.toThrow(message);
     }
     await expect(env()).rejects.toThrow('ENOENT');
+  });
+});
+
+const envFile = () => readFile(join(dir, '.env'), 'utf8');
+
+describe('config database', () => {
+  it('defaults to SQLite: creates the file and saves the driver and path', async () => {
+    const result = await run(['database']);
+
+    const file = join(dir, '.state-dir', 'toss-invest.sqlite');
+    expect((await stat(file)).isFile()).toBe(true);
+    expect(result.out).toEqual([
+      `Opened SQLite ${file}`,
+      `Saved TOSS_INVEST_DATABASE=sqlite and TOSS_INVEST_SQLITE_PATH=.state-dir/toss-invest.sqlite to ${join(dir, '.env')}`,
+      'Run `toss-invest-cli config database generate` to create the bookmark tables.',
+    ]);
+    expect(await envFile()).toBe(
+      "TOSS_INVEST_DATABASE='sqlite'\nTOSS_INVEST_SQLITE_PATH='.state-dir/toss-invest.sqlite'\n",
+    );
+  });
+
+  it('takes a SQLite path relative to the working directory', async () => {
+    await run(['database', 'sqlite', '--path', 'data/bookmarks.db']);
+
+    expect((await stat(join(dir, 'data', 'bookmarks.db'))).isFile()).toBe(true);
+    expect(await envFile()).toContain("TOSS_INVEST_SQLITE_PATH='data/bookmarks.db'");
+  });
+
+  it('prompts for MySQL, tests the connection and saves the settings', async () => {
+    const tried: DatabaseConfig[] = [];
+    checkDatabase = (config) => {
+      tried.push(config);
+      return Promise.resolve();
+    };
+
+    const result = await run(['database', 'mysql'], ['db.local:3307', 'me', "p@ss'", 'p@ss', 'stocks']);
+
+    expect(result.asked).toEqual([
+      'MySQL host (host or host:port):',
+      'MySQL username:',
+      'MySQL password (empty for none):',
+      'MySQL database:',
+    ]);
+    expect(tried).toEqual([
+      { kind: 'mysql', host: 'db.local', port: 3307, user: 'me', password: 'p@ss', database: 'stocks' },
+    ]);
+    expect(result.out).toEqual([
+      'Connected to MySQL me@db.local:3307/stocks',
+      `Saved TOSS_INVEST_DATABASE=mysql and the MySQL settings to ${join(dir, '.env')}`,
+      'Run `toss-invest-cli config database generate` to create the bookmark tables.',
+    ]);
+    expect(await envFile()).toBe(
+      "TOSS_INVEST_DATABASE='mysql'\nTOSS_INVEST_MYSQL_HOST='db.local:3307'\n" +
+        "TOSS_INVEST_MYSQL_USERNAME='me'\nTOSS_INVEST_MYSQL_PASSWORD='p@ss'\n" +
+        "TOSS_INVEST_MYSQL_DATABASE='stocks'\n",
+    );
+  });
+
+  it('re-asks for an invalid host and accepts an empty password', async () => {
+    const tried: DatabaseConfig[] = [];
+    checkDatabase = (config) => {
+      tried.push(config);
+      return Promise.resolve();
+    };
+
+    const result = await run(['database', 'mysql'], ['my host', 'db:70000', 'localhost', 'root', '', 'stocks']);
+
+    expect(result.rejections).toHaveLength(2);
+    expect(tried).toEqual([
+      { kind: 'mysql', host: 'localhost', user: 'root', password: '', database: 'stocks' },
+    ]);
+    expect(await envFile()).not.toContain('TOSS_INVEST_MYSQL_PASSWORD');
+  });
+
+  it('saves nothing when the MySQL connection fails', async () => {
+    checkDatabase = () => Promise.reject(new Error("Access denied for user 'me'."));
+
+    await expect(run(['database', 'mysql'], ['db.local', 'me', 'pw', 'stocks'])).rejects.toThrow(
+      "Cannot connect to MySQL me@db.local/stocks: Access denied for user 'me'. Nothing was saved.",
+    );
+    await expect(envFile()).rejects.toThrow('ENOENT');
+  });
+
+  it('names the error code when the driver gives no message', async () => {
+    checkDatabase = () => Promise.reject(Object.assign(new AggregateError([], ''), { code: 'ECONNREFUSED' }));
+
+    await expect(run(['database', 'mysql'], ['db.local', 'me', 'pw', 'stocks'])).rejects.toThrow(
+      'Cannot connect to MySQL me@db.local/stocks: ECONNREFUSED. Nothing was saved.',
+    );
+  });
+
+  it('rejects an unknown driver and --path with mysql', async () => {
+    await expect(run(['database', 'postgres'])).rejects.toThrow('Allowed choices are sqlite, mysql');
+    await expect(run(['database', 'mysql', '--path', 'x.db'])).rejects.toThrow(
+      '--path applies only to sqlite.',
+    );
+  });
+});
+
+describe('config database generate', () => {
+  const sqliteFile = () => join(dir, '.state-dir', 'toss-invest.sqlite');
+
+  it('creates the tables, then finds them on a second run', async () => {
+    const first = await run(['database', 'generate']);
+
+    expect(first.out).toEqual([
+      `Database: SQLite ${sqliteFile()}`,
+      'Created table bookmarks',
+      'Created table bookmark_items',
+    ]);
+
+    const second = await run(['database', 'generate']);
+
+    expect(second.out).toEqual([
+      `Database: SQLite ${sqliteFile()}`,
+      'Table bookmarks already exists and matches',
+      'Table bookmark_items already exists and matches',
+    ]);
+    expect(second.err).toEqual([]);
+  });
+
+  it('uses the SQLite path saved in .env', async () => {
+    await writeFile(join(dir, '.env'), "TOSS_INVEST_SQLITE_PATH='other.sqlite'\n");
+
+    const result = await run(['database', 'generate']);
+
+    expect(result.out[0]).toBe(`Database: SQLite ${join(dir, 'other.sqlite')}`);
+  });
+
+  it('reports every column of an existing table that differs, and fails', async () => {
+    await mkdir(join(dir, '.state-dir'));
+    const db = new DatabaseSync(sqliteFile());
+    db.exec('CREATE TABLE bookmarks (id INTEGER PRIMARY KEY, "key" TEXT, name INTEGER NOT NULL, extra TEXT)');
+    db.close();
+
+    const result = run(['database', 'generate']);
+
+    await expect(result).rejects.toThrow(
+      '7 column mismatch(es). Fix those columns or drop the tables, then run generate again.',
+    );
+    const warn = vi.mocked(console.warn).mock.calls.map((call) => String(call[0]));
+    const log = vi.mocked(console.log).mock.calls.map((call) => String(call[0]));
+    expect(log).toEqual([
+      `Database: SQLite ${sqliteFile()}`,
+      'Table bookmarks already exists but differs:',
+      'Created table bookmark_items',
+    ]);
+    expect(warn).toEqual([
+      '  bookmarks.key: NULL, expected TEXT NOT NULL',
+      '  bookmarks.name: type INTEGER, expected TEXT NOT NULL',
+      '  bookmarks.deposit: missing, expected REAL NOT NULL DEFAULT 0',
+      "  bookmarks.currency: missing, expected TEXT NOT NULL DEFAULT 'USD'",
+      '  bookmarks.created_at: missing, expected TEXT NOT NULL',
+      '  bookmarks.updated_at: missing, expected TEXT NOT NULL',
+      '  bookmarks.extra: unexpected column',
+    ]);
+  });
+
+  it('reports item fields that allow NULL or lack their default', async () => {
+    await run(['database', 'generate']);
+    const db = new DatabaseSync(sqliteFile());
+    db.exec(`DROP TABLE bookmark_items;
+      CREATE TABLE bookmark_items (
+        id INTEGER PRIMARY KEY, bookmark_id INTEGER NOT NULL, symbol TEXT NOT NULL,
+        quantity REAL, currency TEXT NOT NULL DEFAULT 'KRW', average_cost REAL NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`);
+    db.close();
+    vi.mocked(console.warn).mockClear();
+
+    await expect(run(['database', 'generate'])).rejects.toThrow('3 column mismatch(es).');
+    expect(vi.mocked(console.warn).mock.calls.map((call) => String(call[0]))).toEqual([
+      '  bookmark_items.quantity: NULL, expected REAL NOT NULL DEFAULT 0',
+      '  bookmark_items.quantity: default none, expected REAL NOT NULL DEFAULT 0',
+      "  bookmark_items.currency: default KRW, expected TEXT NOT NULL DEFAULT 'USD'",
+    ]);
+  });
+
+  it('fails on an unknown driver or incomplete MySQL settings', async () => {
+    await writeFile(join(dir, '.env'), "TOSS_INVEST_DATABASE='postgres'\n");
+    await expect(run(['database', 'generate'])).rejects.toThrow(
+      "TOSS_INVEST_DATABASE must be sqlite or mysql, not 'postgres'.",
+    );
+
+    clearEnv();
+    await writeFile(join(dir, '.env'), "TOSS_INVEST_DATABASE='mysql'\nTOSS_INVEST_MYSQL_HOST='db'\n");
+    await expect(run(['database', 'generate'])).rejects.toThrow(
+      'Missing MySQL settings (TOSS_INVEST_MYSQL_USERNAME, TOSS_INVEST_MYSQL_DATABASE).',
+    );
   });
 });

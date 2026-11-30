@@ -67,4 +67,11 @@ describe('formatError', () => {
   it('prints only the message for other errors', () => {
     expect(formatError(new Error('boom'))).toBe('Error: boom');
   });
+
+  it('prints the code, then the name, when the message is empty', () => {
+    const refused = Object.assign(new AggregateError([], ''), { code: 'ECONNREFUSED' });
+
+    expect(formatError(refused)).toBe('Error: ECONNREFUSED');
+    expect(formatError(new AggregateError([], ''))).toBe('Error: AggregateError');
+  });
 });

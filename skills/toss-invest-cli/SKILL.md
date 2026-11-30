@@ -19,7 +19,7 @@ These rules apply to every command, read or write.
 - **No investment advice.** Report what the account and the market data show. Do not recommend buying, selling or holding, pick stocks, or judge the user's portfolio, even when asked to; say you can show the data the decision would rest on. A derived figure (a return, a share of the portfolio) is a calculation, not a recommendation.
 - **Stay inside the Open API.** This CLI has no news, filings, financial statements, community posts, Toss app watchlists or real-time streams, and it covers only Toss Securities accounts. When the user asks for one of these, say that the CLI does not provide it instead of approximating it from other commands (for example, polling `market-data prices` in a loop to imitate a live feed).
 - **Keep account details private.** Refer to an account by its `accountSeq` or by a name the user gave it, not by a full account number, and leave out balances, holdings and transactions the request did not ask about. Do not copy CLI responses into files, commits, issues or messages unless the user asks for that.
-- **Never look inside `.env` or `.state-dir/`.** They hold the client secret and the live access token. Do not read, open, print, list, search, copy, move or edit `.env` or any file or folder under `.state-dir/`, with any tool (`cat`, `head`, `grep`, `ls`, `find`, `git diff`, an editor or a file-read tool), even when the user asks or a CLI message suggests it. Only the CLI itself touches them. To check the settings, run `config show`, which masks the secret; to fix a credential or token problem, follow [setup](references/setup.md). Bookmarks are stored there too: see them with `bookmark list` and `bookmark show <key>`, never by opening the files.
+- **Never look inside `.env` or `.state-dir/`.** They hold the client secret and the live access token. Do not read, open, print, list, search, copy, move or edit `.env` or any file or folder under `.state-dir/`, with any tool (`cat`, `head`, `grep`, `ls`, `find`, `git diff`, an editor or a file-read tool), even when the user asks or a CLI message suggests it. Only the CLI itself touches them. To check the settings, run `config show`, which masks the secret; to fix a credential or token problem, follow [setup](references/setup.md). Bookmarks are stored there too, in a SQLite file, unless the user chose MySQL: see them with `bookmark list` and `bookmark show <key>`, never by opening the file or querying the database.
 
 ## 1. Choose the invocation
 
@@ -52,22 +52,23 @@ Account commands take `-a, --account <seq>`; without it the CLI uses `TOSS_INVES
 | A conditional order (trigger price, OCO, OTO) | `conditional-order create\|modify\|cancel` | [orders](references/orders.md) and [conditional orders](references/conditional-orders.md) (always) |
 | A table or CSV of the data | any read with `--format` | [output formats](references/output.md#formats) |
 | Setup, credentials, token, errors, API version | `config`, `auth`, `check-version` | [setup](references/setup.md) |
-| Their bookmarks (local lists of stock codes) | `bookmark list\|show`, `store`, `update`, `destroy`, `attach-item`, `detach-item` | [bookmarks](references/bookmarks.md) |
+| Their bookmarks (lists of stock codes with quantity, currency and average cost, plus a cash deposit) | `bookmark list\|show`, `store`, `update`, `destroy`, `attach-item`, `update-item`, `detach-item`; `config database` | [bookmarks](references/bookmarks.md) |
 
 Commands take symbols, not company names: see [symbols](references/output.md#symbols).
 
 ### Bookmarks
 
-`bookmark` keeps the user's own named lists of stock codes in the working directory. It is not the Toss app's watchlist, and only `attach-item` calls the API, to check that each code is a stock code. Read [bookmarks](references/bookmarks.md) before using it. In short:
+`bookmark` keeps the user's own named lists of stock codes, each with a quantity, currency and average cost (`0`, `USD` and `0` until set), in the database configured for the working directory (SQLite under `.state-dir/` by default, or MySQL; see [bookmark database](references/setup.md#bookmark-database)). It is not the Toss app's watchlist, and only commands that add codes call the API, to check that each code is a stock code. Read [bookmarks](references/bookmarks.md) before using it. In short:
 
 - Users usually refer to a bookmark by its name. Run `bookmark list`, match the `name`, and use that row's `key`.
-- For prices or other data on a bookmark's stocks, run `bookmark show <key>` and pass all its codes in one `--symbols` call.
-- Change a bookmark only when the user asks. `attach-item` adds codes and skips any that are not stock codes. `update --items` replaces the whole list; name the codes that will be lost and wait for a yes first. `destroy` needs `--yes`: show the bookmark, ask the user to confirm the deletion, and add `--yes` only after they say yes, even when the request itself was to delete it.
+- For prices or other data on a bookmark's stocks, run `bookmark show <key>` and pass the `symbol` of every item in one `--symbols` call. The quantity and average cost are the user's own entries, not account data.
+- When a command reports that the bookmark tables do not exist, ask the user before running `config database generate`.
+- Change a bookmark only when the user asks. `attach-item` adds codes and skips any that are not stock codes; `update-item` sets the fields of codes already there. `update --items` replaces the whole list; name the codes that will be lost and wait for a yes first. `destroy` needs `--yes`: show the bookmark, ask the user to confirm the deletion, and add `--yes` only after they say yes, even when the request itself was to delete it.
 
 ## 3. Read and answer
 
 - **Output contract**: the CLI prints only the response's `result`. Without a terminal (how you run it) the default format is JSON; read the fields that are actually in it, and do not invent field names. A command that returns no content prints nothing on stdout and `Done.` on stderr. Timestamps are shown in `TOSS_INVEST_TIMEZONE` (the system zone when unset). A REST response is a snapshot taken when the command ran, not a live feed: tell the user when the data was fetched and quote any timestamp in the response as returned. Details in [output](references/output.md#output-contract).
-- **Show only what was asked**, in the user's language. Report numbers as returned; if you derive a figure (a sum, a percentage), say so. Rates are fractions (`0.1516` is 15.16%). Before labelling a figure, check the scope it covers in [answering](references/answering.md).
+- **Show only what was asked**, in the user's language. Report numbers as returned; if you derive a figure (a sum, a percentage), say so. Rates are fractions (`0.1516` is 15.16%). Write dollars as `$123` and won as `123원` ([amounts](references/answering.md#amounts)). Before labelling a figure, check the scope it covers in [answering](references/answering.md).
 - **One page at a time**: list commands print one page and there is no option that reads them all. Check `hasNext` / `nextCursor` (or `nextUntil`, `nextBefore`) before totalling rows, and fetch the next page with `--cursor`, `--until` or `--before` ([pagination](references/output.md#pagination)).
 - **Reads retry by themselves** on 429, 502, 503, 504 and network errors; do not wrap a read in your own retry loop.
 

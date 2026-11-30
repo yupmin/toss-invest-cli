@@ -11,6 +11,12 @@ export const ENV_KEYS = {
   defaultAccount: `${ENV_PREFIX}DEFAULT_ACCOUNT`,
   timeZone: `${ENV_PREFIX}TIMEZONE`,
   readOnly: `${ENV_PREFIX}READ_ONLY`,
+  database: `${ENV_PREFIX}DATABASE`,
+  sqlitePath: `${ENV_PREFIX}SQLITE_PATH`,
+  mysqlHost: `${ENV_PREFIX}MYSQL_HOST`,
+  mysqlUsername: `${ENV_PREFIX}MYSQL_USERNAME`,
+  mysqlPassword: `${ENV_PREFIX}MYSQL_PASSWORD`,
+  mysqlDatabase: `${ENV_PREFIX}MYSQL_DATABASE`,
 } as const;
 
 type Check = (value: string) => true | string;
@@ -120,10 +126,15 @@ export function loadCredentials(dir: string): Credentials {
   return { clientId, clientSecret };
 }
 
+/** An environment variable, with an empty value read as unset. */
+export function readEnv(key: string): string | undefined {
+  const value = process.env[key];
+  return value === '' ? undefined : value;
+}
+
 export function loadDefaultAccount(dir: string): string | undefined {
   loadEnvFile(dir);
-  const value = process.env[ENV_KEYS.defaultAccount];
-  return value === '' ? undefined : value;
+  return readEnv(ENV_KEYS.defaultAccount);
 }
 
 export function loadTimeZone(dir: string): string {

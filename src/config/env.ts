@@ -125,11 +125,11 @@ export function maskSecret(secret: string): string {
  */
 export function loadCredentials(dir: string): Credentials {
   loadEnvFile(dir);
-  const clientId = process.env[ENV_KEYS.clientId];
-  const clientSecret = process.env[ENV_KEYS.clientSecret];
-  if (!clientId || !clientSecret) {
+  const clientId = readEnv(ENV_KEYS.clientId);
+  const clientSecret = readEnv(ENV_KEYS.clientSecret);
+  if (clientId === undefined || clientSecret === undefined) {
     const missing = CREDENTIAL_FIELDS.map((field) => ENV_KEYS[field]).filter(
-      (key) => !process.env[key],
+      (key) => readEnv(key) === undefined,
     );
     throw new Error(
       `Missing credentials (${missing.join(', ')}). Run \`toss-invest-cli config init\` first.`,

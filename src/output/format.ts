@@ -137,12 +137,12 @@ function renderCsv(rows: Row[], only?: string[]): string {
 export function render(result: unknown, format: Format, columns?: string[]): string {
   switch (format) {
     case 'json': {
-      const value =
-        columns === undefined
-          ? result
-          : Array.isArray(result)
-            ? result.map((item: unknown) => pick(item, columns))
-            : pick(result, columns);
+      if (columns === undefined) {
+        return JSON.stringify(result, null, 2);
+      }
+      const value = Array.isArray(result)
+        ? result.map((item: unknown) => pick(item, columns))
+        : pick(result, columns);
       return JSON.stringify(value, null, 2);
     }
     case 'csv':

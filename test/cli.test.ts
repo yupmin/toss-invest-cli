@@ -69,8 +69,9 @@ describe('toss-invest-cli', () => {
 
     const withoutOperations = ['market-indicator-price'];
     const outOfScope = ['hello', 'config', 'check-version', 'bookmark', 'help'];
-    expect(commands.filter((name) => !outOfScope.includes(name ?? '')).sort()).toEqual(
-      groups.filter((name) => !withoutOperations.includes(name ?? '')).sort(),
+    const byName = (a: string | undefined, b: string | undefined) => (a ?? '').localeCompare(b ?? '');
+    expect(commands.filter((name) => !outOfScope.includes(name ?? '')).sort(byName)).toEqual(
+      groups.filter((name) => !withoutOperations.includes(name ?? '')).sort(byName),
     );
   });
 });

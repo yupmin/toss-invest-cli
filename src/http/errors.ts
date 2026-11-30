@@ -66,7 +66,7 @@ export function parseErrorResponse(
     });
   }
   const oauthCode = str(parsed?.error);
-  if (oauthCode) {
+  if (oauthCode !== undefined) {
     return new TossApiError(str(parsed?.error_description) ?? oauthCode, {
       code: oauthCode,
       status,

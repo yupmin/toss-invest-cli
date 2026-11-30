@@ -1,10 +1,10 @@
 import type { Connection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { MysqlConfig } from '../database/config.js';
 import {
+  columnConstraints,
   CURRENCY_LITERALS,
   foreignKey,
   generateSchema,
-  nullability,
   type ColumnSpec,
   type ColumnTypes,
   type TableSpec,
@@ -13,15 +13,14 @@ import {
   bookmarkExists,
   bookmarkMissing,
   diffSymbols,
-  ITEM_INSERT_COLUMNS,
   itemFieldColumns,
-  itemFieldValues,
+  itemInsertRows,
   toItem,
   type BookmarkRepository,
   type ItemFields,
 } from './repository.js';
 
-/** MySQL type, the types an existing column may have instead, and the clause after `NOT NULL`. */
+/** MySQL type, the types an existing column may have instead, and the clause after `NOT NULL` and the default. */
 const TYPES: Record<
   ColumnSpec['kind'],
   { type: (column: ColumnSpec) => string; family: readonly string[]; constraint?: string }
@@ -55,7 +54,7 @@ const q = (identifier: string) => `\`${identifier}\``;
 function createStatement(table: TableSpec): string {
   const columns = table.columns.map((column) => {
     const { constraint } = TYPES[column.kind];
-    const parts = [q(column.name), COLUMN_TYPES.sqlType(column), nullability(column.nullable)];
+    const parts = [q(column.name), COLUMN_TYPES.sqlType(column), columnConstraints(column)];
     if (constraint !== undefined) parts.push(constraint);
     return parts.join(' ');
   });
@@ -134,10 +133,8 @@ function mysqlRepository(connection: Connection): BookmarkRepository {
   // mysql2 expands `VALUES ?` with an array of rows, and `IN (?)` with an array.
   async function insertItems(id: number, symbols: readonly string[], fields: ItemFields, at: Date) {
     if (symbols.length === 0) return;
-    const values = itemFieldValues(fields);
-    await run(`INSERT INTO \`bookmark_items\` (${ITEM_INSERT_COLUMNS.map(q).join(', ')}) VALUES ?`, [
-      symbols.map((symbol) => [id, symbol, ...values, at, at]),
-    ]);
+    const { columns, rows: values } = itemInsertRows(id, symbols, fields, at);
+    await run(`INSERT INTO \`bookmark_items\` (${columns.map(q).join(', ')}) VALUES ?`, [values]);
   }
 
   async function deleteItems(id: number, symbols: readonly string[]) {
@@ -156,7 +153,8 @@ function mysqlRepository(connection: Connection): BookmarkRepository {
         columns: async (table) =>
           (
             await rows(
-              `SELECT COLUMN_NAME AS name, COLUMN_TYPE AS type, IS_NULLABLE AS nullable
+              `SELECT COLUMN_NAME AS name, COLUMN_TYPE AS type, IS_NULLABLE AS nullable,
+                 COLUMN_DEFAULT AS \`default\`
                FROM information_schema.COLUMNS
                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? ORDER BY ORDINAL_POSITION`,
               [table],
@@ -165,6 +163,7 @@ function mysqlRepository(connection: Connection): BookmarkRepository {
             name: row.name as string,
             type: row.type as string,
             nullable: row.nullable === 'YES',
+            default: row.default as string | null,
           })),
         create: async (table) => {
           await run(createStatement(table));

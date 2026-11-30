@@ -52,13 +52,13 @@ Account commands take `-a, --account <seq>`; without it the CLI uses `TOSS_INVES
 | A conditional order (trigger price, OCO, OTO) | `conditional-order create\|modify\|cancel` | [orders](references/orders.md) and [conditional orders](references/conditional-orders.md) (always) |
 | A table or CSV of the data | any read with `--format` | [output formats](references/output.md#formats) |
 | Setup, credentials, token, errors, API version | `config`, `auth`, `check-version` | [setup](references/setup.md) |
-| Their bookmarks (lists of stock codes with optional quantity, currency and average cost) | `bookmark list\|show`, `store`, `update`, `destroy`, `attach-item`, `update-item`, `detach-item`; `config database` | [bookmarks](references/bookmarks.md) |
+| Their bookmarks (lists of stock codes with quantity, currency and average cost) | `bookmark list\|show`, `store`, `update`, `destroy`, `attach-item`, `update-item`, `detach-item`; `config database` | [bookmarks](references/bookmarks.md) |
 
 Commands take symbols, not company names: see [symbols](references/output.md#symbols).
 
 ### Bookmarks
 
-`bookmark` keeps the user's own named lists of stock codes, each with an optional quantity, currency and average cost, in the database configured for the working directory (SQLite under `.state-dir/` by default, or MySQL; see [bookmark database](references/setup.md#bookmark-database)). It is not the Toss app's watchlist, and only commands that add codes call the API, to check that each code is a stock code. Read [bookmarks](references/bookmarks.md) before using it. In short:
+`bookmark` keeps the user's own named lists of stock codes, each with a quantity, currency and average cost (`0`, `USD` and `0` until set), in the database configured for the working directory (SQLite under `.state-dir/` by default, or MySQL; see [bookmark database](references/setup.md#bookmark-database)). It is not the Toss app's watchlist, and only commands that add codes call the API, to check that each code is a stock code. Read [bookmarks](references/bookmarks.md) before using it. In short:
 
 - Users usually refer to a bookmark by its name. Run `bookmark list`, match the `name`, and use that row's `key`.
 - For prices or other data on a bookmark's stocks, run `bookmark show <key>` and pass the `symbol` of every item in one `--symbols` call. The quantity and average cost are the user's own entries, not account data.

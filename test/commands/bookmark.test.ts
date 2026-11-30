@@ -86,9 +86,9 @@ interface Shown {
   'updated-at': string;
   items: {
     symbol: string;
-    quantity: number | null;
-    currency: string | null;
-    'average-cost': number | null;
+    quantity: number;
+    currency: string;
+    'average-cost': number;
   }[];
 }
 
@@ -188,8 +188,8 @@ describe('bookmark store and destroy', () => {
     await run(['update', 'tech', '--items', 'NVDA,AAPL']);
 
     expect((await show('tech')).items).toEqual([
-      { symbol: 'AAPL', quantity: 3, currency: 'USD', 'average-cost': null },
-      { symbol: 'NVDA', quantity: null, currency: null, 'average-cost': null },
+      { symbol: 'AAPL', quantity: 3, currency: 'USD', 'average-cost': 0 },
+      { symbol: 'NVDA', quantity: 0, currency: 'USD', 'average-cost': 0 },
     ]);
   });
 
@@ -305,7 +305,7 @@ describe('bookmark attach-item and detach-item', () => {
     expect((await show('tech')).items).toEqual([
       { symbol: 'AAPL', quantity: 1.5, currency: 'USD', 'average-cost': 180.25 },
       { symbol: 'TSLA', quantity: 1.5, currency: 'USD', 'average-cost': 180.25 },
-      { symbol: '005930', quantity: 10, currency: null, 'average-cost': null },
+      { symbol: '005930', quantity: 10, currency: 'USD', 'average-cost': 0 },
     ]);
   });
 
@@ -323,7 +323,7 @@ describe('bookmark attach-item and detach-item', () => {
 
     expect(result).toEqual({ out: [], err: ['005930 is already in bookmark tech'] });
     expect((await show('tech')).items).toEqual([
-      { symbol: '005930', quantity: 2, currency: null, 'average-cost': null },
+      { symbol: '005930', quantity: 2, currency: 'USD', 'average-cost': 0 },
     ]);
   });
 
@@ -443,8 +443,8 @@ describe('bookmark update-item', () => {
     expect(stockLookups).toEqual([]);
     expect((await show('tech')).items).toEqual([
       { symbol: 'AAPL', quantity: 2, currency: 'USD', 'average-cost': 150 },
-      { symbol: 'TSLA', quantity: null, currency: null, 'average-cost': 150 },
-      { symbol: '005930', quantity: null, currency: null, 'average-cost': null },
+      { symbol: 'TSLA', quantity: 0, currency: 'USD', 'average-cost': 150 },
+      { symbol: '005930', quantity: 0, currency: 'USD', 'average-cost': 0 },
     ]);
   });
 
@@ -460,9 +460,9 @@ describe('bookmark update-item', () => {
     );
     expect((await show('tech')).items[0]).toEqual({
       symbol: 'AAPL',
-      quantity: null,
-      currency: null,
-      'average-cost': null,
+      quantity: 0,
+      currency: 'USD',
+      'average-cost': 0,
     });
   });
 
@@ -488,7 +488,7 @@ describe('bookmark show', () => {
       'updated-at': expect.stringMatching(/^\d{4}-\d\d-\d\dT/) as unknown,
       items: [
         { symbol: '005930', quantity: 10, currency: 'KRW', 'average-cost': 71000 },
-        { symbol: 'AAPL', quantity: null, currency: null, 'average-cost': null },
+        { symbol: 'AAPL', quantity: 0, currency: 'USD', 'average-cost': 0 },
       ],
     });
   });
@@ -501,10 +501,10 @@ describe('bookmark show', () => {
       'Name: Tech',
       'symbol  quantity  currency  average-cost\n' +
         '------  --------  --------  ------------\n' +
-        'AAPL    1.5       USD',
+        'AAPL    1.5       USD       0',
     ]);
     expect((await run(['show', 'tech', '--format', 'csv'])).out).toEqual([
-      'symbol,quantity,currency,average-cost\nAAPL,1.5,USD,',
+      'symbol,quantity,currency,average-cost\nAAPL,1.5,USD,0',
     ]);
     expect((await run(['show', 'tech', '--json-path', '$.items[0].symbol'])).out).toEqual(['"AAPL"']);
   });

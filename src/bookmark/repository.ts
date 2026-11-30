@@ -9,7 +9,7 @@ export const BOOKMARK_KEY = new RegExp(`^[A-Za-z0-9_-]{1,${String(KEY_MAX_LENGTH
 /** A stored stock code: upper-case letters, digits, `.` and `-` (e.g. 005930, AAPL, BRK.B). */
 export const BOOKMARK_ITEM = /^[A-Z0-9.-]+$/;
 
-/** Item fields a command sets. A field left out keeps its value (or stays empty). */
+/** Item fields a command sets. A field left out keeps its value, or takes the column default (0, 0, USD) on insert. */
 export interface ItemFields {
   quantity?: number;
   currency?: Currency;
@@ -18,9 +18,9 @@ export interface ItemFields {
 
 export interface BookmarkItem {
   symbol: string;
-  quantity: number | null;
-  currency: Currency | null;
-  averageCost: number | null;
+  quantity: number;
+  currency: Currency;
+  averageCost: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -85,15 +85,6 @@ const ITEM_FIELD_COLUMNS = {
 
 const ITEM_FIELDS = Object.keys(ITEM_FIELD_COLUMNS) as (keyof ItemFields)[];
 
-/** The columns of an item INSERT, for the values `[bookmark id, symbol, ...itemFieldValues, now, now]`. */
-export const ITEM_INSERT_COLUMNS = [
-  'bookmark_id',
-  'symbol',
-  ...ITEM_FIELDS.map((field) => ITEM_FIELD_COLUMNS[field]),
-  'created_at',
-  'updated_at',
-];
-
 /** `[column, value]` for each field that is set. */
 export function itemFieldColumns(fields: ItemFields): [string, number | string][] {
   return ITEM_FIELDS.flatMap((field) => {
@@ -102,9 +93,21 @@ export function itemFieldColumns(fields: ItemFields): [string, number | string][
   });
 }
 
-/** The value of every item field in `ITEM_INSERT_COLUMNS` order, null when it is not set. */
-export function itemFieldValues(fields: ItemFields): (number | string | null)[] {
-  return ITEM_FIELDS.map((field) => fields[field] ?? null);
+/**
+ * The columns and one row of values per symbol of an item INSERT. Fields left
+ * out are not listed, so the database fills in their defaults.
+ */
+export function itemInsertRows(
+  id: number,
+  symbols: readonly string[],
+  fields: ItemFields,
+  at: unknown,
+): { columns: string[]; rows: unknown[][] } {
+  const set = itemFieldColumns(fields);
+  return {
+    columns: ['bookmark_id', 'symbol', ...set.map(([column]) => column), 'created_at', 'updated_at'],
+    rows: symbols.map((symbol) => [id, symbol, ...set.map(([, value]) => value), at, at]),
+  };
 }
 
 /** The symbols `next` adds to `current` and the ones it drops, each in its list's order. */
@@ -122,9 +125,9 @@ export function diffSymbols(
 export function toItem(row: Record<string, unknown>, toIso: (value: unknown) => string): BookmarkItem {
   return {
     symbol: row.symbol as string,
-    quantity: row.quantity as number | null,
-    currency: row.currency as Currency | null,
-    averageCost: row.average_cost as number | null,
+    quantity: row.quantity as number,
+    currency: row.currency as Currency,
+    averageCost: row.average_cost as number,
     createdAt: toIso(row.created_at),
     updatedAt: toIso(row.updated_at),
   };

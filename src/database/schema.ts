@@ -1,9 +1,9 @@
 /**
  * The tables every database driver creates. Each driver maps a column kind to
  * its own SQL type and uses that one mapping both to create a table and to
- * check an existing one.
+ * check an existing one. Every column is NOT NULL.
  */
-export type ColumnSpec = { name: string; nullable: boolean } & (
+export type ColumnSpec = { name: string; default?: number | string } & (
   | { kind: 'id' | 'reference' | 'float' | 'currency' | 'timestamp' }
   | { kind: 'string'; length: number }
 );
@@ -27,8 +27,8 @@ export const NAME_MAX_LENGTH = 255;
 const SYMBOL_MAX_LENGTH = 32;
 
 const timestamps: readonly ColumnSpec[] = [
-  { name: 'created_at', kind: 'timestamp', nullable: false },
-  { name: 'updated_at', kind: 'timestamp', nullable: false },
+  { name: 'created_at', kind: 'timestamp' },
+  { name: 'updated_at', kind: 'timestamp' },
 ];
 
 /** In creation order: a table comes after the tables it references. */
@@ -36,9 +36,9 @@ export const TABLES: readonly TableSpec[] = [
   {
     name: 'bookmarks',
     columns: [
-      { name: 'id', kind: 'id', nullable: false },
-      { name: 'key', kind: 'string', length: KEY_MAX_LENGTH, nullable: false },
-      { name: 'name', kind: 'string', length: NAME_MAX_LENGTH, nullable: false },
+      { name: 'id', kind: 'id' },
+      { name: 'key', kind: 'string', length: KEY_MAX_LENGTH },
+      { name: 'name', kind: 'string', length: NAME_MAX_LENGTH },
       ...timestamps,
     ],
     unique: [['key']],
@@ -48,12 +48,12 @@ export const TABLES: readonly TableSpec[] = [
   {
     name: 'bookmark_items',
     columns: [
-      { name: 'id', kind: 'id', nullable: false },
-      { name: 'bookmark_id', kind: 'reference', nullable: false },
-      { name: 'symbol', kind: 'string', length: SYMBOL_MAX_LENGTH, nullable: false },
-      { name: 'quantity', kind: 'float', nullable: true },
-      { name: 'currency', kind: 'currency', nullable: true },
-      { name: 'average_cost', kind: 'float', nullable: true },
+      { name: 'id', kind: 'id' },
+      { name: 'bookmark_id', kind: 'reference' },
+      { name: 'symbol', kind: 'string', length: SYMBOL_MAX_LENGTH },
+      { name: 'quantity', kind: 'float', default: 0 },
+      { name: 'currency', kind: 'currency', default: 'USD' satisfies Currency },
+      { name: 'average_cost', kind: 'float', default: 0 },
       ...timestamps,
     ],
     unique: [['bookmark_id', 'symbol']],
@@ -67,6 +67,8 @@ interface ActualColumn {
   name: string;
   type: string;
   nullable: boolean;
+  /** The default as the database reports it, null when there is none. */
+  default: string | null;
 }
 
 export interface ColumnTypes {
@@ -76,8 +78,17 @@ export interface ColumnTypes {
   matches: (column: ColumnSpec, actualType: string) => boolean;
 }
 
-export function nullability(nullable: boolean): string {
-  return nullable ? 'NULL' : 'NOT NULL';
+/** `NOT NULL`, then the `DEFAULT` clause when the column has one. */
+export function columnConstraints(column: ColumnSpec): string {
+  if (column.default === undefined) return 'NOT NULL';
+  const literal = typeof column.default === 'number' ? String(column.default) : `'${column.default}'`;
+  return `NOT NULL DEFAULT ${literal}`;
+}
+
+/** SQLite reports a string default as the quoted SQL literal and MySQL as bare text. */
+function sameDefault(column: ColumnSpec, actual: string | null): boolean {
+  const unquoted = actual?.replace(/^'(.*)'$/, '$1') ?? undefined;
+  return unquoted === (column.default === undefined ? undefined : String(column.default));
 }
 
 /** The `FOREIGN KEY` clause of a reference, with identifiers quoted by `q`. */
@@ -97,7 +108,7 @@ function columnMismatches(
   const found = new Map(actual.map((column) => [column.name, column]));
   const expectedNames = new Set(table.columns.map((column) => column.name));
   const mismatches = table.columns.flatMap((column) => {
-    const expected = `${types.sqlType(column)} ${nullability(column.nullable)}`;
+    const expected = `${types.sqlType(column)} ${columnConstraints(column)}`;
     const at = `${table.name}.${column.name}`;
     const existing = found.get(column.name);
     if (existing === undefined) return [`${at}: missing, expected ${expected}`];
@@ -105,8 +116,9 @@ function columnMismatches(
     if (!types.matches(column, existing.type)) {
       problems.push(`${at}: type ${existing.type}, expected ${expected}`);
     }
-    if (existing.nullable !== column.nullable) {
-      problems.push(`${at}: ${nullability(existing.nullable)}, expected ${expected}`);
+    if (existing.nullable) problems.push(`${at}: NULL, expected ${expected}`);
+    if (!sameDefault(column, existing.default)) {
+      problems.push(`${at}: default ${existing.default ?? 'none'}, expected ${expected}`);
     }
     return problems;
   });

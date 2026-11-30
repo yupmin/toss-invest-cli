@@ -1,6 +1,6 @@
 # Bookmarks
 
-`bookmark` keeps named lists of stock codes, each with an optional quantity, currency and average cost, in a database the user chose for this working directory: a SQLite file under `.state-dir/` by default, or MySQL ([database](setup.md#bookmark-database)). It is not the Toss app's watchlist (the Open API has none). Only `attach-item` and `store`/`update` with `--items` call the API (to check the codes), so the other commands work without credentials. Read and change bookmarks only with these commands, never by opening the database file or querying the database yourself.
+`bookmark` keeps named lists of stock codes, each with a quantity, currency and average cost, in a database the user chose for this working directory: a SQLite file under `.state-dir/` by default, or MySQL ([database](setup.md#bookmark-database)). It is not the Toss app's watchlist (the Open API has none). Only `attach-item` and `store`/`update` with `--items` call the API (to check the codes), so the other commands work without credentials. Read and change bookmarks only with these commands, never by opening the database file or querying the database yourself.
 
 ## Contents
 
@@ -12,7 +12,7 @@
 
 ## Commands
 
-A bookmark has a **key** (the identifier in every command: 1 to 64 letters, digits, `_` and `-`), a **name** (free text up to 255 characters, may be empty) and **items**: stock codes in the order they were added, each with a `quantity`, a `currency` (`USD` or `KRW`) and an `average-cost`, any of which may be `null`.
+A bookmark has a **key** (the identifier in every command: 1 to 64 letters, digits, `_` and `-`), a **name** (free text up to 255 characters, may be empty) and **items**: stock codes in the order they were added, each with a `quantity`, a `currency` (`USD` or `KRW`) and an `average-cost`. A field never set is `0`, `USD` and `0`, so a `0` quantity or average cost usually means the user did not enter it, and a `USD` currency on a Korean code means the same.
 
 | Command | What it does |
 | --- | --- |

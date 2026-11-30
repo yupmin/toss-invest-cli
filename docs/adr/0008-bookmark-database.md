@@ -47,13 +47,13 @@ ADR 0007 kept each bookmark as a JSON file in `.state-dir`. Users now want to re
   | `id` | as above | as above |
   | `bookmark_id` | `INTEGER` | `BIGINT UNSIGNED` |
   | `symbol` | `TEXT` | `VARCHAR(32)` |
-  | `quantity`, `average_cost` (nullable) | `REAL` | `DOUBLE` |
-  | `currency` (nullable) | `TEXT CHECK (... IN ('USD', 'KRW'))` | `ENUM('USD', 'KRW')` |
+  | `quantity`, `average_cost` (default `0`) | `REAL` | `DOUBLE` |
+  | `currency` (default `'USD'`) | `TEXT CHECK (... IN ('USD', 'KRW'))` | `ENUM('USD', 'KRW')` |
   | `created_at`, `updated_at` | as above | as above |
 
-  `bookmark_items` has `UNIQUE (bookmark_id, symbol)`, an index on `symbol`, and a foreign key to `bookmarks` with `ON DELETE CASCADE`. Every column is `NOT NULL` except the three item fields. MySQL tables use InnoDB and `utf8mb4_bin`, so keys and symbols compare case-sensitively, as they do in SQLite.
+  `bookmark_items` has `UNIQUE (bookmark_id, symbol)`, an index on `symbol`, and a foreign key to `bookmarks` with `ON DELETE CASCADE`. Every column is `NOT NULL`. An item added without a field gets that column's default, which the database fills in, so the default is written only in the schema. MySQL tables use InnoDB and `utf8mb4_bin`, so keys and symbols compare case-sensitively, as they do in SQLite.
 - `config database generate` creates the tables that do not exist.
-  - For a table that exists, it compares the columns with the schema. SQLite compares type affinity, and MySQL compares the type family (any integer, string or floating-point type). It reports every missing column, wrong type, wrong nullability and extra column, then exits 1 with `<n> column mismatch(es). Fix those columns or drop the tables, then run generate again.`
+  - For a table that exists, it compares the columns with the schema. SQLite compares type affinity, and MySQL compares the type family (any integer, string or floating-point type). It reports every missing column, wrong type, column that allows `NULL`, wrong default and extra column, then exits 1 with `<n> column mismatch(es). Fix those columns or drop the tables, then run generate again.`
   - It never alters or drops a table, so running it again changes nothing.
   - It does not check indexes or constraints.
 - A bookmark command that finds no tables fails with `The bookmark tables do not exist. Run \`toss-invest-cli config database generate\` first.` Commands never create tables on their own. A bookmark command also never creates the SQLite file or its folder: a missing file fails with the same message. Only `config database sqlite` and `config database generate` create them.

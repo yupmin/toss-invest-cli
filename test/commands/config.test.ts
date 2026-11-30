@@ -383,6 +383,25 @@ describe('config database generate', () => {
     ]);
   });
 
+  it('reports item fields that allow NULL or lack their default', async () => {
+    await run(['database', 'generate']);
+    const db = new DatabaseSync(sqliteFile());
+    db.exec(`DROP TABLE bookmark_items;
+      CREATE TABLE bookmark_items (
+        id INTEGER PRIMARY KEY, bookmark_id INTEGER NOT NULL, symbol TEXT NOT NULL,
+        quantity REAL, currency TEXT NOT NULL DEFAULT 'KRW', average_cost REAL NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`);
+    db.close();
+    vi.mocked(console.warn).mockClear();
+
+    await expect(run(['database', 'generate'])).rejects.toThrow('3 column mismatch(es).');
+    expect(vi.mocked(console.warn).mock.calls.map((call) => String(call[0]))).toEqual([
+      '  bookmark_items.quantity: NULL, expected REAL NOT NULL DEFAULT 0',
+      '  bookmark_items.quantity: default none, expected REAL NOT NULL DEFAULT 0',
+      "  bookmark_items.currency: default 'KRW', expected TEXT NOT NULL DEFAULT 'USD'",
+    ]);
+  });
+
   it('fails on an unknown driver or incomplete MySQL settings', async () => {
     await writeFile(join(dir, '.env'), "TOSS_INVEST_DATABASE='postgres'\n");
     await expect(run(['database', 'generate'])).rejects.toThrow(

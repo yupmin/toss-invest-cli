@@ -2,10 +2,10 @@ import { existsSync } from 'node:fs';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import type { SqliteConfig } from '../database/config.js';
 import {
+  columnConstraints,
   CURRENCY_LITERALS,
   foreignKey,
   generateSchema,
-  nullability,
   TABLES_MISSING,
   type ColumnSpec,
   type ColumnTypes,
@@ -15,15 +15,14 @@ import {
   bookmarkExists,
   bookmarkMissing,
   diffSymbols,
-  ITEM_INSERT_COLUMNS,
   itemFieldColumns,
-  itemFieldValues,
+  itemInsertRows,
   toItem,
   type BookmarkRepository,
   type ItemFields,
 } from './repository.js';
 
-/** SQLite type, and the column constraint that goes after `NOT NULL`, by column kind. */
+/** SQLite type, and the column constraint that goes after `NOT NULL` and the default, by column kind. */
 const TYPES: Record<ColumnSpec['kind'], { type: string; constraint?: (column: string) => string }> = {
   id: { type: 'INTEGER', constraint: () => 'PRIMARY KEY AUTOINCREMENT' },
   reference: { type: 'INTEGER' },
@@ -56,7 +55,7 @@ const q = (identifier: string) => `"${identifier}"`;
 function createStatements(table: TableSpec): string[] {
   const columns = table.columns.map((column) => {
     const { type, constraint } = TYPES[column.kind];
-    const parts = [q(column.name), type, nullability(column.nullable)];
+    const parts = [q(column.name), type, columnConstraints(column)];
     if (constraint !== undefined) parts.push(constraint(q(column.name)));
     return parts.join(' ');
   });
@@ -121,12 +120,12 @@ function sqliteRepository(db: DatabaseSync): BookmarkRepository {
   }
 
   function insertItems(id: number, symbols: readonly string[], fields: ItemFields, at: string) {
+    const { columns, rows } = itemInsertRows(id, symbols, fields, at);
     const statement = db.prepare(
-      `INSERT INTO "bookmark_items" (${ITEM_INSERT_COLUMNS.map(q).join(', ')})
-       VALUES (${ITEM_INSERT_COLUMNS.map(() => '?').join(', ')})`,
+      `INSERT INTO "bookmark_items" (${columns.map(q).join(', ')})
+       VALUES (${columns.map(() => '?').join(', ')})`,
     );
-    const values = itemFieldValues(fields);
-    for (const symbol of symbols) statement.run(id, symbol, ...values, at, at);
+    for (const row of rows) statement.run(...(row as SQLInputValue[]));
   }
 
   function deleteItems(id: number, symbols: readonly string[]) {
@@ -144,12 +143,13 @@ function sqliteRepository(db: DatabaseSync): BookmarkRepository {
         types: COLUMN_TYPES,
         columns: (table) =>
           Promise.resolve(
-            all('SELECT "name", "type", "notnull", "pk" FROM pragma_table_info(?)', table).map(
+            all('SELECT "name", "type", "notnull", "pk", "dflt_value" FROM pragma_table_info(?)', table).map(
               (row) => ({
                 name: row.name as string,
                 type: row.type as string,
                 // An INTEGER PRIMARY KEY is the row id, which is never null.
                 nullable: row.notnull === 0 && row.pk === 0,
+                default: row.dflt_value as string | null,
               }),
             ),
           ),

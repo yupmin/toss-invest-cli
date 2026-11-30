@@ -99,7 +99,7 @@ async function guard<T>(work: () => Promise<T>): Promise<T> {
 
 export async function openMysqlRepository(config: MysqlConfig): Promise<BookmarkRepository> {
   const { createConnection } = await import('mysql2/promise');
-  const connection = await createConnection({
+  const options = {
     host: config.host,
     ...(config.port === undefined ? {} : { port: config.port }),
     user: config.user,
@@ -108,8 +108,15 @@ export async function openMysqlRepository(config: MysqlConfig): Promise<Bookmark
     // DATETIME values are UTC; the driver converts them to and from Date.
     timezone: 'Z',
     connectTimeout: 10_000,
-  });
-  return mysqlRepository(connection);
+  };
+  // Like the mysql client's default ssl-mode=PREFERRED: encrypt when the server offers TLS,
+  // without verifying its certificate. MySQL 8's caching_sha2_password refuses a plain first login.
+  try {
+    return mysqlRepository(await createConnection({ ...options, ssl: { rejectUnauthorized: false } }));
+  } catch (error) {
+    if ((error as { code?: unknown }).code !== 'HANDSHAKE_NO_SSL_SUPPORT') throw error;
+    return mysqlRepository(await createConnection(options));
+  }
 }
 
 function mysqlRepository(connection: Connection): BookmarkRepository {

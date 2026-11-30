@@ -68,10 +68,12 @@ function validatePassword(value: string): true | string {
 }
 
 /** The driver's reason; a refused connection on several addresses has an empty message. */
+/** The error's message without a final period, so it can sit inside a sentence. */
 function reason(error: unknown): string {
-  if (!(error instanceof Error)) return String(error);
+  if (!(error instanceof Error)) return String(error).replace(/\.$/, '');
   const { code } = error as { code?: unknown };
-  return error.message !== '' ? error.message : typeof code === 'string' ? code : error.name;
+  const message = error.message.replace(/\.$/, '');
+  return message !== '' ? message : typeof code === 'string' ? code : error.name;
 }
 
 function settingArgument(): Argument {

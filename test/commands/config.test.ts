@@ -302,7 +302,7 @@ describe('config database', () => {
   });
 
   it('saves nothing when the MySQL connection fails', async () => {
-    checkDatabase = () => Promise.reject(new Error("Access denied for user 'me'"));
+    checkDatabase = () => Promise.reject(new Error("Access denied for user 'me'."));
 
     await expect(run(['database', 'mysql'], ['db.local', 'me', 'pw', 'stocks'])).rejects.toThrow(
       "Cannot connect to MySQL me@db.local/stocks: Access denied for user 'me'. Nothing was saved.",

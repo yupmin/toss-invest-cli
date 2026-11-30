@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -5,7 +6,7 @@ import { CommanderError } from 'commander';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openBookmarkRepository, withBookmarkRepository } from '../../src/bookmark/repository.js';
 import { createBookmarkCommand } from '../../src/commands/bookmark.js';
-import type { DatabaseConfig } from '../../src/database/config.js';
+import { createSqliteFile, type DatabaseConfig } from '../../src/database/config.js';
 import { fakeHttp, json } from '../support/fake-http.js';
 
 let dir: string;
@@ -14,6 +15,7 @@ let database: DatabaseConfig;
 let hasCredentials: boolean;
 
 async function generate(): Promise<void> {
+  if (database.kind === 'sqlite') createSqliteFile(database);
   await withBookmarkRepository(database, (repository) => repository.generateSchema());
 }
 
@@ -550,13 +552,23 @@ describe('bookmark list', () => {
 });
 
 describe('bookmark without tables', () => {
+  const MISSING = 'The bookmark tables do not exist. Run `toss-invest-cli config database generate` first.';
+
   it('points to config database generate', async () => {
     database = { kind: 'sqlite', path: join(dir, 'empty.sqlite') };
+    createSqliteFile(database);
 
     for (const args of [['list'], ['show', 'tech'], ['store', 'tech']]) {
-      await expect(run(args)).rejects.toThrow(
-        'The bookmark tables do not exist. Run `toss-invest-cli config database generate` first.',
-      );
+      await expect(run(args)).rejects.toThrow(MISSING);
     }
+  });
+
+  it('creates neither the SQLite file nor its folder', async () => {
+    database = { kind: 'sqlite', path: join(dir, 'nowhere', 'bookmarks.sqlite') };
+
+    for (const args of [['list'], ['show', 'tech'], ['store', 'tech']]) {
+      await expect(run(args)).rejects.toThrow(MISSING);
+    }
+    expect(existsSync(join(dir, 'nowhere'))).toBe(false);
   });
 });

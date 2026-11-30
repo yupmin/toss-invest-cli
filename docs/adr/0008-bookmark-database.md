@@ -56,7 +56,7 @@ ADR 0007 kept each bookmark as a JSON file in `.state-dir`. Users now want to re
   - For a table that exists, it compares the columns with the schema. SQLite compares type affinity, and MySQL compares the type family (any integer, string or floating-point type). It reports every missing column, wrong type, wrong nullability and extra column, then exits 1 with `<n> column mismatch(es). Fix those columns or drop the tables, then run generate again.`
   - It never alters or drops a table, so running it again changes nothing.
   - It does not check indexes or constraints.
-- A bookmark command that finds no tables fails with `The bookmark tables do not exist. Run \`toss-invest-cli config database generate\` first.` Commands never create tables on their own.
+- A bookmark command that finds no tables fails with `The bookmark tables do not exist. Run \`toss-invest-cli config database generate\` first.` Commands never create tables on their own. A bookmark command also never creates the SQLite file or its folder: a missing file fails with the same message. Only `config database sqlite` and `config database generate` create them.
 - Every write runs in a transaction and sets the bookmark's `updated_at`. SQLite uses `BEGIN IMMEDIATE`, and MySQL locks the bookmark row with `SELECT ... FOR UPDATE`. Two concurrent changes no longer lose one of them.
 - Command changes from ADR 0007:
   - A key is 1 to 64 letters, digits, `_` and `-`, and a name is at most 255 characters.
@@ -75,7 +75,7 @@ ADR 0007 kept each bookmark as a JSON file in `.state-dir`. Users now want to re
 - Bookmarks in `.state-dir/bookmark-*.json` from ADR 0007 are not read or migrated. A user recreates them with `store` and `attach-item`.
 - A new setup needs `config database generate` once before the first bookmark command, even with the default SQLite file.
 - `TOSS_INVEST_MYSQL_PASSWORD` sits in plain text in `.env`, mode `0600`, beside the client secret (ADR 0001).
-- Node 22 prints an ExperimentalWarning when `node:sqlite` loads. The CLI drops that one warning while importing the module, so it does not mix into command output. Node 24 and later do not print it.
+- Node 22 prints an ExperimentalWarning when `node:sqlite` loads. The entry point `src/cli.ts` drops ExperimentalWarnings that mention SQLite, so the line does not mix into command output. Every other warning still prints. Node 24 and later do not print it.
 - Adding a database means one more repository file with its own type map. The commands and the schema list stay as they are.
 
 ## Alternatives considered

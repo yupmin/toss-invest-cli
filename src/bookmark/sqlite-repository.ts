@@ -1,12 +1,12 @@
-import { chmodSync, existsSync, mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
-import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
+import { existsSync } from 'node:fs';
+import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import type { SqliteConfig } from '../database/config.js';
 import {
   CURRENCY_LITERALS,
   foreignKey,
   generateSchema,
   nullability,
+  TABLES_MISSING,
   type ColumnSpec,
   type ColumnTypes,
   type TableSpec,
@@ -77,28 +77,10 @@ export function isMissingTable(error: unknown): boolean {
   return error instanceof Error && error.message.startsWith('no such table:');
 }
 
-const EXPERIMENTAL_WARNING = 'SQLite is an experimental feature';
-
-/** Node 22 warns on stderr when `node:sqlite` loads; that line would mix into command output. */
-async function importSqlite(): Promise<typeof import('node:sqlite')> {
-  const emitWarning = Reflect.get(process, 'emitWarning') as (...args: unknown[]) => void;
-  Reflect.set(process, 'emitWarning', (warning: unknown, ...rest: unknown[]) => {
-    if (String(warning).includes(EXPERIMENTAL_WARNING)) return;
-    Reflect.apply(emitWarning, process, [warning, ...rest]);
-  });
-  try {
-    return await import('node:sqlite');
-  } finally {
-    Reflect.set(process, 'emitWarning', emitWarning);
-  }
-}
-
-export async function openSqliteRepository(config: SqliteConfig): Promise<BookmarkRepository> {
-  const { DatabaseSync } = await importSqlite();
-  mkdirSync(dirname(config.path), { recursive: true, mode: 0o700 });
-  const created = !existsSync(config.path);
+/** Opens an existing file only: opening a missing one would create it, and it has no tables yet. */
+export function openSqliteRepository(config: SqliteConfig): BookmarkRepository {
+  if (!existsSync(config.path)) throw new Error(TABLES_MISSING);
   const db = new DatabaseSync(config.path);
-  if (created) chmodSync(config.path, 0o600);
   db.exec('PRAGMA foreign_keys = ON');
   return sqliteRepository(db);
 }

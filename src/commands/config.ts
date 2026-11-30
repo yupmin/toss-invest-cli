@@ -12,6 +12,7 @@ import {
   writeEnv,
 } from '../config/env.js';
 import {
+  createSqliteFile,
   DATABASE_KINDS,
   DEFAULT_SQLITE_PATH,
   describeDatabase,
@@ -20,6 +21,7 @@ import {
   type DatabaseConfig,
   type DatabaseKind,
   type MysqlConfig,
+  type SqliteConfig,
 } from '../database/config.js';
 import { errorMessage } from '../http/errors.js';
 import { systemTimeZone, timeZoneChoices } from '../time/timezone.js';
@@ -159,7 +161,8 @@ export function createConfigCommand(deps: ConfigDeps = defaultDeps): Command {
       const dir = deps.cwd();
       if (kind === 'sqlite') {
         const path = options.path ?? DEFAULT_SQLITE_PATH;
-        const sqlite: DatabaseConfig = { kind, path: resolve(dir, path) };
+        const sqlite: SqliteConfig = { kind, path: resolve(dir, path) };
+        createSqliteFile(sqlite);
         await deps.checkDatabase(sqlite);
         const envPath = writeEnv(dir, {
           [ENV_KEYS.database]: kind,
@@ -211,6 +214,7 @@ export function createConfigCommand(deps: ConfigDeps = defaultDeps): Command {
     )
     .action(async () => {
       const target = loadDatabaseConfig(deps.cwd());
+      if (target.kind === 'sqlite') createSqliteFile(target);
       const reports = await withBookmarkRepository(target, (repository) => repository.generateSchema());
       console.log(`Database: ${describeDatabase(target)}`);
       for (const { table, created, mismatches } of reports) {

@@ -1,4 +1,5 @@
-import { join, resolve } from 'node:path';
+import { closeSync, mkdirSync, openSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { ENV_KEYS, loadEnvFile } from '../config/env.js';
 import { STATE_DIR_NAME } from '../config/state-dir.js';
 
@@ -39,6 +40,12 @@ export function parseHost(value: string): HostAndPort | string {
   const number = Number(port);
   if (number < 1 || number > 65535) return 'the port must be from 1 to 65535';
   return { host, port: number };
+}
+
+/** Creates the SQLite file (mode 0600) and its folder (mode 0700) when they do not exist. */
+export function createSqliteFile(config: SqliteConfig): void {
+  mkdirSync(dirname(config.path), { recursive: true, mode: 0o700 });
+  closeSync(openSync(config.path, 'a', 0o600));
 }
 
 export function describeDatabase(config: DatabaseConfig): string {

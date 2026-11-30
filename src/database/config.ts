@@ -1,6 +1,6 @@
 import { closeSync, mkdirSync, openSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { ENV_KEYS, loadEnvFile } from '../config/env.js';
+import { ENV_KEYS, loadEnvFile, readEnv } from '../config/env.js';
 import { STATE_DIR_NAME } from '../config/state-dir.js';
 
 export const DATABASE_KINDS = ['sqlite', 'mysql'] as const;
@@ -54,11 +54,6 @@ export function describeDatabase(config: DatabaseConfig): string {
   return `MySQL ${config.user}@${config.host}${port}/${config.database}`;
 }
 
-function env(key: string): string | undefined {
-  const value = process.env[key];
-  return value === '' ? undefined : value;
-}
-
 const SETUP_HINT = 'Run `toss-invest-cli config database <sqlite|mysql>`.';
 
 /**
@@ -67,19 +62,19 @@ const SETUP_HINT = 'Run `toss-invest-cli config database <sqlite|mysql>`.';
  */
 export function loadDatabaseConfig(dir: string): DatabaseConfig {
   loadEnvFile(dir);
-  const kind = env(ENV_KEYS.database) ?? 'sqlite';
+  const kind = readEnv(ENV_KEYS.database) ?? 'sqlite';
   if (kind === 'sqlite') {
-    return { kind, path: resolve(dir, env(ENV_KEYS.sqlitePath) ?? DEFAULT_SQLITE_PATH) };
+    return { kind, path: resolve(dir, readEnv(ENV_KEYS.sqlitePath) ?? DEFAULT_SQLITE_PATH) };
   }
   if (kind !== 'mysql') {
     throw new Error(`${ENV_KEYS.database} must be sqlite or mysql, not '${kind}'. ${SETUP_HINT}`);
   }
-  const hostValue = env(ENV_KEYS.mysqlHost);
-  const user = env(ENV_KEYS.mysqlUsername);
-  const database = env(ENV_KEYS.mysqlDatabase);
+  const hostValue = readEnv(ENV_KEYS.mysqlHost);
+  const user = readEnv(ENV_KEYS.mysqlUsername);
+  const database = readEnv(ENV_KEYS.mysqlDatabase);
   if (hostValue === undefined || user === undefined || database === undefined) {
     const missing = [ENV_KEYS.mysqlHost, ENV_KEYS.mysqlUsername, ENV_KEYS.mysqlDatabase].filter(
-      (key) => env(key) === undefined,
+      (key) => readEnv(key) === undefined,
     );
     throw new Error(`Missing MySQL settings (${missing.join(', ')}). ${SETUP_HINT}`);
   }
@@ -87,5 +82,5 @@ export function loadDatabaseConfig(dir: string): DatabaseConfig {
   if (typeof host === 'string') {
     throw new Error(`${ENV_KEYS.mysqlHost} is invalid: ${host}. ${SETUP_HINT}`);
   }
-  return { kind, ...host, user, password: env(ENV_KEYS.mysqlPassword) ?? '', database };
+  return { kind, ...host, user, password: readEnv(ENV_KEYS.mysqlPassword) ?? '', database };
 }

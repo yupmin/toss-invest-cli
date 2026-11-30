@@ -400,7 +400,7 @@ describe('config database generate', () => {
     expect(vi.mocked(console.warn).mock.calls.map((call) => String(call[0]))).toEqual([
       '  bookmark_items.quantity: NULL, expected REAL NOT NULL DEFAULT 0',
       '  bookmark_items.quantity: default none, expected REAL NOT NULL DEFAULT 0',
-      "  bookmark_items.currency: default 'KRW', expected TEXT NOT NULL DEFAULT 'USD'",
+      "  bookmark_items.currency: default KRW, expected TEXT NOT NULL DEFAULT 'USD'",
     ]);
   });
 

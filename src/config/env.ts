@@ -126,10 +126,15 @@ export function loadCredentials(dir: string): Credentials {
   return { clientId, clientSecret };
 }
 
+/** An environment variable, with an empty value read as unset. */
+export function readEnv(key: string): string | undefined {
+  const value = process.env[key];
+  return value === '' ? undefined : value;
+}
+
 export function loadDefaultAccount(dir: string): string | undefined {
   loadEnvFile(dir);
-  const value = process.env[ENV_KEYS.defaultAccount];
-  return value === '' ? undefined : value;
+  return readEnv(ENV_KEYS.defaultAccount);
 }
 
 export function loadTimeZone(dir: string): string {

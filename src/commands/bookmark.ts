@@ -5,13 +5,11 @@ import {
   BOOKMARK_KEY,
   bookmarkExists,
   bookmarkMissing,
-  itemFieldColumns,
   openBookmarkRepository,
   withBookmarkRepository,
   type Bookmark,
   type BookmarkChanges,
   type BookmarkRepository,
-  type Currency,
   type ItemFields,
 } from '../bookmark/repository.js';
 import { loadDatabaseConfig } from '../database/config.js';
@@ -104,13 +102,6 @@ function itemRows(bookmark: Bookmark) {
   }));
 }
 
-interface UpdateOptions {
-  name?: string;
-  items?: string[];
-  deposit?: number;
-  currency?: Currency;
-}
-
 const KEY_HELP = `bookmark key (${KEY_RULE})`;
 const SYMBOLS_HELP = 'stock code, or comma-separated codes (e.g. 005930,AAPL), in any case';
 
@@ -119,6 +110,11 @@ export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command
     const bookmark = await repository.find(key);
     if (bookmark === undefined) throw bookmarkMissing(key);
     return bookmark;
+  }
+
+  /** The codes in an existing bookmark. */
+  async function requireSymbols(repository: BookmarkRepository, key: string): Promise<Set<string>> {
+    return new Set((await requireBookmark(repository, key)).items.map((item) => item.symbol));
   }
 
   const bookmark = new Command('bookmark').description(
@@ -169,14 +165,9 @@ export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command
       `currency of the deposit: ${CURRENCIES.join(' or ')}`,
       enumParser(CURRENCIES),
     )
-    .action(async (key: string, options: UpdateOptions) => {
-      const { name, items, deposit, currency } = options;
-      const changes: BookmarkChanges = {
-        ...(name === undefined ? {} : { name }),
-        ...(deposit === undefined ? {} : { deposit }),
-        ...(currency === undefined ? {} : { currency }),
-        ...(items === undefined ? {} : { symbols: items }),
-      };
+    // The options are exactly the changes; commander leaves out the ones not given.
+    .action(async (key: string, changes: BookmarkChanges) => {
+      const { name, items, deposit, currency } = changes;
       if (Object.keys(changes).length === 0) {
         throw new InvalidArgumentError('give --name, --items, --deposit, --currency or several.');
       }
@@ -256,9 +247,8 @@ export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command
       .argument('<symbols>', SYMBOLS_HELP, parseSymbols),
   ).action(async (key: string, symbols: string[], options: ItemFields) => {
     const added = await withBookmarkRepository(deps.openRepository, async (repository) => {
-      const current = await requireBookmark(repository, key);
+      const present = await requireSymbols(repository, key);
       const unknown = new Set(await unknownSymbols(symbols, deps.context));
-      const present = new Set(current.items.map((item) => item.symbol));
       const toAdd: string[] = [];
       for (const symbol of symbols) {
         if (unknown.has(symbol)) {
@@ -282,12 +272,11 @@ export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command
       .argument('<key>', KEY_HELP, parseKey)
       .argument('<symbols>', SYMBOLS_HELP, parseSymbols),
   ).action(async (key: string, symbols: string[], options: ItemFields) => {
-    if (itemFieldColumns(options).length === 0) {
+    if (Object.keys(options).length === 0) {
       throw new InvalidArgumentError('give --quantity, --average-cost, --currency or several.');
     }
     await withBookmarkRepository(deps.openRepository, async (repository) => {
-      const current = await requireBookmark(repository, key);
-      const present = new Set(current.items.map((item) => item.symbol));
+      const present = await requireSymbols(repository, key);
       const absent = symbols.filter((symbol) => !present.has(symbol));
       if (absent.length > 0) {
         throw new Error(
@@ -306,8 +295,7 @@ export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command
     .argument('<symbols>', SYMBOLS_HELP, parseSymbols)
     .action(async (key: string, symbols: string[]) => {
       const removed = await withBookmarkRepository(deps.openRepository, async (repository) => {
-        const current = await requireBookmark(repository, key);
-        const present = new Set(current.items.map((item) => item.symbol));
+        const present = await requireSymbols(repository, key);
         const toRemove: string[] = [];
         for (const symbol of symbols) {
           if (present.has(symbol)) {

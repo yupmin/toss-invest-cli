@@ -16,9 +16,10 @@ import {
   diffSymbols,
   itemFieldColumns,
   itemInsertRows,
-  toItem,
+  setClause,
+  toBookmark,
+  toSummary,
   type BookmarkRepository,
-  type Currency,
   type ItemFields,
 } from './repository.js';
 
@@ -145,11 +146,9 @@ function mysqlRepository(connection: Connection): BookmarkRepository {
   }
 
   /** Sets `columns` and `updated_at` on the bookmark. */
-  async function touch(id: number, at: Date, columns: [string, number | string][] = []) {
-    await run(
-      `UPDATE \`bookmarks\` SET ${columns.map(([column]) => `${q(column)} = ?, `).join('')}\`updated_at\` = ? WHERE \`id\` = ?`,
-      [...columns.map(([, value]) => value), at, id],
-    );
+  async function touch(id: number, at: Date, columns: ReturnType<typeof bookmarkFieldColumns> = []) {
+    const set = setClause(columns, at, q);
+    await run(`UPDATE \`bookmarks\` SET ${set.sql} WHERE \`id\` = ?`, [...set.params, id]);
   }
 
   return {
@@ -183,11 +182,7 @@ function mysqlRepository(connection: Connection): BookmarkRepository {
            FROM \`bookmarks\` b LEFT JOIN \`bookmark_items\` i ON i.\`bookmark_id\` = b.\`id\`
            GROUP BY b.\`id\`, b.\`key\`, b.\`name\` ORDER BY b.\`key\``,
         )
-      ).map((row) => ({
-        key: row.key as string,
-        name: row.name as string,
-        itemCount: Number(row.item_count),
-      })),
+      ).map(toSummary),
 
     find: async (key) => {
       const [row] = await rows(
@@ -199,15 +194,7 @@ function mysqlRepository(connection: Connection): BookmarkRepository {
         'SELECT `symbol`, `quantity`, `currency`, `average_cost`, `created_at`, `updated_at` FROM `bookmark_items` WHERE `bookmark_id` = ? ORDER BY `id`',
         [row.id],
       );
-      return {
-        key,
-        name: row.name as string,
-        deposit: row.deposit as number,
-        currency: row.currency as Currency,
-        createdAt: toIso(row.created_at),
-        updatedAt: toIso(row.updated_at),
-        items: items.map((item) => toItem(item, toIso)),
-      };
+      return toBookmark(key, row, items, toIso);
     },
 
     create: (key, name, symbols) =>
@@ -225,11 +212,11 @@ function mysqlRepository(connection: Connection): BookmarkRepository {
       transaction(async () => {
         const id = await requireId(key);
         const at = new Date();
-        if (changes.symbols !== undefined) {
+        if (changes.items !== undefined) {
           const current = (
             await rows('SELECT `symbol` FROM `bookmark_items` WHERE `bookmark_id` = ?', [id])
           ).map((row) => row.symbol as string);
-          const { added, removed } = diffSymbols(current, changes.symbols);
+          const { added, removed } = diffSymbols(current, changes.items);
           await deleteItems(id, removed);
           await insertItems(id, added, {}, at);
         }
@@ -251,13 +238,13 @@ function mysqlRepository(connection: Connection): BookmarkRepository {
 
     updateItems: (key, symbols, fields) =>
       transaction(async () => {
-        const columns = itemFieldColumns(fields);
         const id = await requireId(key);
         const at = new Date();
         if (symbols.length > 0) {
+          const set = setClause(itemFieldColumns(fields), at, q);
           await run(
-            `UPDATE \`bookmark_items\` SET ${columns.map(([column]) => `${q(column)} = ?, `).join('')}\`updated_at\` = ? WHERE \`bookmark_id\` = ? AND \`symbol\` IN (?)`,
-            [...columns.map(([, value]) => value), at, id, symbols],
+            `UPDATE \`bookmark_items\` SET ${set.sql} WHERE \`bookmark_id\` = ? AND \`symbol\` IN (?)`,
+            [...set.params, id, symbols],
           );
         }
         await touch(id, at);

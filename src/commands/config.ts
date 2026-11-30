@@ -1,7 +1,7 @@
 import { input, password, select } from '@inquirer/prompts';
 import { resolve } from 'node:path';
 import { Argument, Command, InvalidArgumentError } from 'commander';
-import { withBookmarkRepository } from '../bookmark/repository.js';
+import { openBookmarkRepository, withBookmarkRepository } from '../bookmark/repository.js';
 import {
   ENV_KEYS,
   loadEnvFile,
@@ -12,7 +12,6 @@ import {
   writeEnv,
 } from '../config/env.js';
 import {
-  createSqliteFile,
   DATABASE_KINDS,
   DEFAULT_SQLITE_PATH,
   describeDatabase,
@@ -36,12 +35,12 @@ export interface ConfigDeps {
     select: (message: string, choices: string[], initial: string) => Promise<string>;
   };
   systemTimeZone: () => string;
-  /** Opens the database and closes it again; fails when that is not possible. */
+  /** Opens the database (creating a missing SQLite file) and closes it again; fails when that is not possible. */
   checkDatabase: (config: DatabaseConfig) => Promise<void>;
 }
 
 export async function checkDatabase(config: DatabaseConfig): Promise<void> {
-  await withBookmarkRepository(config, () => Promise.resolve());
+  await withBookmarkRepository(() => openBookmarkRepository(config, { create: true }), () => Promise.resolve());
 }
 
 const defaultDeps: ConfigDeps = {
@@ -162,7 +161,6 @@ export function createConfigCommand(deps: ConfigDeps = defaultDeps): Command {
       if (kind === 'sqlite') {
         const path = options.path ?? DEFAULT_SQLITE_PATH;
         const sqlite: SqliteConfig = { kind, path: resolve(dir, path) };
-        createSqliteFile(sqlite);
         await deps.checkDatabase(sqlite);
         const envPath = writeEnv(dir, {
           [ENV_KEYS.database]: kind,
@@ -214,8 +212,10 @@ export function createConfigCommand(deps: ConfigDeps = defaultDeps): Command {
     )
     .action(async () => {
       const target = loadDatabaseConfig(deps.cwd());
-      if (target.kind === 'sqlite') createSqliteFile(target);
-      const reports = await withBookmarkRepository(target, (repository) => repository.generateSchema());
+      const reports = await withBookmarkRepository(
+        () => openBookmarkRepository(target, { create: true }),
+        (repository) => repository.generateSchema(),
+      );
       console.log(`Database: ${describeDatabase(target)}`);
       for (const { table, created, mismatches } of reports) {
         if (created) {

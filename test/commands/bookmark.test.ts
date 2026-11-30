@@ -15,8 +15,10 @@ let database: DatabaseConfig;
 let hasCredentials: boolean;
 
 async function generate(): Promise<void> {
-  if (database.kind === 'sqlite') createSqliteFile(database);
-  await withBookmarkRepository(database, (repository) => repository.generateSchema());
+  await withBookmarkRepository(
+    () => openBookmarkRepository(database, { create: true }),
+    (repository) => repository.generateSchema(),
+  );
 }
 
 beforeEach(async () => {

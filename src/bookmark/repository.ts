@@ -1,4 +1,4 @@
-import type { DatabaseConfig } from '../database/config.js';
+import { createSqliteFile, type DatabaseConfig } from '../database/config.js';
 import { KEY_MAX_LENGTH, TABLES_MISSING, type Currency, type TableReport } from '../database/schema.js';
 
 export type { Currency } from '../database/schema.js';
@@ -51,7 +51,7 @@ export interface BookmarkFields {
 
 export interface BookmarkChanges extends BookmarkFields {
   /** The new set of symbols. Symbols that stay keep their fields. */
-  symbols?: string[];
+  items?: string[];
 }
 
 /**
@@ -91,8 +91,6 @@ const ITEM_FIELD_COLUMNS = {
   averageCost: 'average_cost',
 } as const satisfies Record<keyof Required<ItemFields>, string>;
 
-const ITEM_FIELDS = Object.keys(ITEM_FIELD_COLUMNS) as (keyof ItemFields)[];
-
 /** The column each bookmark field is stored in. */
 const BOOKMARK_FIELD_COLUMNS = {
   name: 'name',
@@ -100,20 +98,29 @@ const BOOKMARK_FIELD_COLUMNS = {
   currency: 'currency',
 } as const satisfies Record<keyof Required<BookmarkFields>, string>;
 
-/** `[column, value]` for each bookmark field that is set. */
-export function bookmarkFieldColumns(fields: BookmarkFields): [string, number | string][] {
-  return (Object.keys(BOOKMARK_FIELD_COLUMNS) as (keyof BookmarkFields)[]).flatMap((field) => {
-    const value = fields[field];
-    return value === undefined ? [] : [[BOOKMARK_FIELD_COLUMNS[field], value]];
+type FieldColumn = [string, number | string];
+
+/** `[column, value]` for each field of `fields` that is set, in the order of `columns`. */
+function fieldColumns<F extends object>(columns: Record<keyof F, string>, fields: F): FieldColumn[] {
+  return (Object.keys(columns) as (keyof F)[]).flatMap((field) => {
+    const value = fields[field] as number | string | undefined;
+    return value === undefined ? [] : [[columns[field], value]];
   });
 }
 
-/** `[column, value]` for each item field that is set. */
-export function itemFieldColumns(fields: ItemFields): [string, number | string][] {
-  return ITEM_FIELDS.flatMap((field) => {
-    const value = fields[field];
-    return value === undefined ? [] : [[ITEM_FIELD_COLUMNS[field], value]];
-  });
+export const bookmarkFieldColumns = (fields: BookmarkFields) => fieldColumns(BOOKMARK_FIELD_COLUMNS, fields);
+export const itemFieldColumns = (fields: ItemFields) => fieldColumns(ITEM_FIELD_COLUMNS, fields);
+
+/** The `SET` list of an UPDATE that sets `columns` and `updated_at`, with its parameters. */
+export function setClause(
+  columns: readonly FieldColumn[],
+  at: unknown,
+  q: (identifier: string) => string,
+): { sql: string; params: unknown[] } {
+  return {
+    sql: [...columns.map(([column]) => column), 'updated_at'].map((column) => `${q(column)} = ?`).join(', '),
+    params: [...columns.map(([, value]) => value), at],
+  };
 }
 
 /**
@@ -145,7 +152,7 @@ export function diffSymbols(
 }
 
 /** An item from a `bookmark_items` row; `toIso` reads the driver's timestamp value. */
-export function toItem(row: Record<string, unknown>, toIso: (value: unknown) => string): BookmarkItem {
+function toItem(row: Record<string, unknown>, toIso: (value: unknown) => string): BookmarkItem {
   return {
     symbol: row.symbol as string,
     quantity: row.quantity as number,
@@ -154,6 +161,29 @@ export function toItem(row: Record<string, unknown>, toIso: (value: unknown) => 
     createdAt: toIso(row.created_at),
     updatedAt: toIso(row.updated_at),
   };
+}
+
+/** A bookmark from its `bookmarks` row and its `bookmark_items` rows. */
+export function toBookmark(
+  key: string,
+  row: Record<string, unknown>,
+  items: readonly Record<string, unknown>[],
+  toIso: (value: unknown) => string,
+): Bookmark {
+  return {
+    key,
+    name: row.name as string,
+    deposit: row.deposit as number,
+    currency: row.currency as Currency,
+    createdAt: toIso(row.created_at),
+    updatedAt: toIso(row.updated_at),
+    items: items.map((item) => toItem(item, toIso)),
+  };
+}
+
+/** A `list` row; the drivers return the count as a number or a string. */
+export function toSummary(row: Record<string, unknown>): BookmarkSummary {
+  return { key: row.key as string, name: row.name as string, itemCount: Number(row.item_count) };
 }
 
 /** Every method of `repository`, with the driver's missing-table error turned into `TABLES_MISSING`. */
@@ -176,9 +206,14 @@ function translateMissingTable(
   ) as unknown as BookmarkRepository;
 }
 
-export async function openBookmarkRepository(config: DatabaseConfig): Promise<BookmarkRepository> {
+/** With `create`, a missing SQLite file is created; otherwise only an existing one is opened. */
+export async function openBookmarkRepository(
+  config: DatabaseConfig,
+  { create = false }: { create?: boolean } = {},
+): Promise<BookmarkRepository> {
   // Imported on demand so that commands without bookmarks load no driver.
   if (config.kind === 'sqlite') {
+    if (create) createSqliteFile(config);
     const { openSqliteRepository, isMissingTable } = await import('./sqlite-repository.js');
     return translateMissingTable(openSqliteRepository(config), isMissingTable);
   }
@@ -186,12 +221,12 @@ export async function openBookmarkRepository(config: DatabaseConfig): Promise<Bo
   return translateMissingTable(await openMysqlRepository(config), isMissingTable);
 }
 
-/** Opens the repository from a configuration or an opener, runs `work`, and always closes it. */
+/** Opens the repository with `open`, runs `work`, and always closes it. */
 export async function withBookmarkRepository<T>(
-  source: DatabaseConfig | (() => Promise<BookmarkRepository>),
+  open: () => Promise<BookmarkRepository>,
   work: (repository: BookmarkRepository) => Promise<T>,
 ): Promise<T> {
-  const repository = await (typeof source === 'function' ? source() : openBookmarkRepository(source));
+  const repository = await open();
   try {
     return await work(repository);
   } finally {

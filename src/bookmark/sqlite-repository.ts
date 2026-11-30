@@ -18,9 +18,10 @@ import {
   diffSymbols,
   itemFieldColumns,
   itemInsertRows,
-  toItem,
+  setClause,
+  toBookmark,
+  toSummary,
   type BookmarkRepository,
-  type Currency,
   type ItemFields,
 } from './repository.js';
 
@@ -136,13 +137,9 @@ function sqliteRepository(db: DatabaseSync): BookmarkRepository {
   }
 
   /** Sets `columns` and `updated_at` on the bookmark. */
-  function touch(id: number, at: string, columns: [string, number | string][] = []) {
-    run(
-      `UPDATE "bookmarks" SET ${columns.map(([column]) => `${q(column)} = ?, `).join('')}"updated_at" = ? WHERE "id" = ?`,
-      ...columns.map(([, value]) => value),
-      at,
-      id,
-    );
+  function touch(id: number, at: string, columns: ReturnType<typeof bookmarkFieldColumns> = []) {
+    const set = setClause(columns, at, q);
+    run(`UPDATE "bookmarks" SET ${set.sql} WHERE "id" = ?`, ...(set.params as SQLInputValue[]), id);
   }
 
   return {
@@ -157,7 +154,8 @@ function sqliteRepository(db: DatabaseSync): BookmarkRepository {
                 type: row.type as string,
                 // An INTEGER PRIMARY KEY is the row id, which is never null.
                 nullable: row.notnull === 0 && row.pk === 0,
-                default: row.dflt_value as string | null,
+                // SQLite reports a string default as its quoted SQL literal.
+                default: (row.dflt_value as string | null)?.replace(/^'(.*)'$/, '$1') ?? null,
               }),
             ),
           ),
@@ -173,11 +171,7 @@ function sqliteRepository(db: DatabaseSync): BookmarkRepository {
           `SELECT b."key", b."name", COUNT(i."id") AS "item_count"
            FROM "bookmarks" b LEFT JOIN "bookmark_items" i ON i."bookmark_id" = b."id"
            GROUP BY b."id" ORDER BY b."key"`,
-        ).map((row) => ({
-          key: row.key as string,
-          name: row.name as string,
-          itemCount: row.item_count as number,
-        })),
+        ).map(toSummary),
       ),
 
     find: (key) => {
@@ -192,15 +186,7 @@ function sqliteRepository(db: DatabaseSync): BookmarkRepository {
          FROM "bookmark_items" WHERE "bookmark_id" = ? ORDER BY "id"`,
         row.id as number,
       );
-      return Promise.resolve({
-        key,
-        name: row.name as string,
-        deposit: row.deposit as number,
-        currency: row.currency as Currency,
-        createdAt: toIso(row.created_at),
-        updatedAt: toIso(row.updated_at),
-        items: items.map((item) => toItem(item, toIso)),
-      });
+      return Promise.resolve(toBookmark(key, row, items, toIso));
     },
 
     create: (key, name, symbols) =>
@@ -221,11 +207,11 @@ function sqliteRepository(db: DatabaseSync): BookmarkRepository {
       transaction(() => {
         const id = requireId(key);
         const at = now();
-        if (changes.symbols !== undefined) {
+        if (changes.items !== undefined) {
           const current = all('SELECT "symbol" FROM "bookmark_items" WHERE "bookmark_id" = ?', id).map(
             (row) => row.symbol as string,
           );
-          const { added, removed } = diffSymbols(current, changes.symbols);
+          const { added, removed } = diffSymbols(current, changes.items);
           deleteItems(id, removed);
           insertItems(id, added, {}, at);
         }
@@ -247,16 +233,13 @@ function sqliteRepository(db: DatabaseSync): BookmarkRepository {
 
     updateItems: (key, symbols, fields) =>
       transaction(() => {
-        const columns = itemFieldColumns(fields);
         const id = requireId(key);
         const at = now();
+        const set = setClause(itemFieldColumns(fields), at, q);
         const statement = db.prepare(
-          `UPDATE "bookmark_items" SET ${columns.map(([column]) => `${q(column)} = ?, `).join('')}"updated_at" = ?
-           WHERE "bookmark_id" = ? AND "symbol" = ?`,
+          `UPDATE "bookmark_items" SET ${set.sql} WHERE "bookmark_id" = ? AND "symbol" = ?`,
         );
-        for (const symbol of symbols) {
-          statement.run(...columns.map(([, value]) => value), at, id, symbol);
-        }
+        for (const symbol of symbols) statement.run(...(set.params as SQLInputValue[]), id, symbol);
         touch(id, at);
       }),
 

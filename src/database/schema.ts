@@ -32,7 +32,7 @@ const timestamps: readonly ColumnSpec[] = [
 ];
 
 /** In creation order: a table comes after the tables it references. */
-export const TABLES: readonly TableSpec[] = [
+const TABLES: readonly TableSpec[] = [
   {
     name: 'bookmarks',
     columns: [
@@ -69,7 +69,7 @@ interface ActualColumn {
   name: string;
   type: string;
   nullable: boolean;
-  /** The default as the database reports it, null when there is none. */
+  /** The default as bare text (a string default without its quotes), null when there is none. */
   default: string | null;
 }
 
@@ -87,10 +87,8 @@ export function columnConstraints(column: ColumnSpec): string {
   return `NOT NULL DEFAULT ${literal}`;
 }
 
-/** SQLite reports a string default as the quoted SQL literal and MySQL as bare text. */
 function sameDefault(column: ColumnSpec, actual: string | null): boolean {
-  const unquoted = actual?.replace(/^'(.*)'$/, '$1') ?? undefined;
-  return unquoted === (column.default === undefined ? undefined : String(column.default));
+  return actual === (column.default === undefined ? null : String(column.default));
 }
 
 /** The `FOREIGN KEY` clause of a reference, with identifiers quoted by `q`. */

@@ -41,10 +41,18 @@ const TYPES: Record<ColumnSpec['kind'], { type: string; constraint?: (column: st
 /** SQLite's type affinity rules: a declared type belongs to one of five families. */
 function affinity(declared: string): string {
   const type = declared.toUpperCase();
-  if (type.includes('INT')) return 'INTEGER';
-  if (/CHAR|CLOB|TEXT/.test(type)) return 'TEXT';
-  if (type === '' || type.includes('BLOB')) return 'BLOB';
-  if (/REAL|FLOA|DOUB/.test(type)) return 'REAL';
+  if (type.includes('INT')) {
+    return 'INTEGER';
+  }
+  if (/CHAR|CLOB|TEXT/.test(type)) {
+    return 'TEXT';
+  }
+  if (type === '' || type.includes('BLOB')) {
+    return 'BLOB';
+  }
+  if (/REAL|FLOA|DOUB/.test(type)) {
+    return 'REAL';
+  }
   return 'NUMERIC';
 }
 
@@ -59,7 +67,9 @@ function createStatements(table: TableSpec): string[] {
   const columns = table.columns.map((column) => {
     const { type, constraint } = TYPES[column.kind];
     const parts = [q(column.name), type, columnConstraints(column)];
-    if (constraint !== undefined) parts.push(constraint(q(column.name)));
+    if (constraint !== undefined) {
+      parts.push(constraint(q(column.name)));
+    }
     return parts.join(' ');
   });
   const unique = table.unique.map((names) => `UNIQUE (${names.map(q).join(', ')})`);
@@ -81,7 +91,9 @@ export function isMissingTable(error: unknown): boolean {
 
 /** Opens an existing file only: opening a missing one would create it, and it has no tables yet. */
 export function openSqliteRepository(config: SqliteConfig): BookmarkRepository {
-  if (!existsSync(config.path)) throw new Error(TABLES_MISSING);
+  if (!existsSync(config.path)) {
+    throw new Error(TABLES_MISSING);
+  }
   const db = new DatabaseSync(config.path);
   db.exec('PRAGMA foreign_keys = ON');
   return sqliteRepository(db);
@@ -118,7 +130,9 @@ function sqliteRepository(db: DatabaseSync): BookmarkRepository {
 
   function requireId(key: string): number {
     const id = findId(key);
-    if (id === undefined) throw bookmarkMissing(key);
+    if (id === undefined) {
+      throw bookmarkMissing(key);
+    }
     return id;
   }
 
@@ -128,12 +142,16 @@ function sqliteRepository(db: DatabaseSync): BookmarkRepository {
       `INSERT INTO "bookmark_items" (${columns.map(q).join(', ')})
        VALUES (${columns.map(() => '?').join(', ')})`,
     );
-    for (const row of rows) statement.run(...(row as SQLInputValue[]));
+    for (const row of rows) {
+      statement.run(...(row as SQLInputValue[]));
+    }
   }
 
   function deleteItems(id: number, symbols: readonly string[]) {
     const statement = db.prepare('DELETE FROM "bookmark_items" WHERE "bookmark_id" = ? AND "symbol" = ?');
-    for (const symbol of symbols) statement.run(id, symbol);
+    for (const symbol of symbols) {
+      statement.run(id, symbol);
+    }
   }
 
   /** Sets `columns` and `updated_at` on the bookmark. */
@@ -161,7 +179,9 @@ function sqliteRepository(db: DatabaseSync): BookmarkRepository {
           ),
         create: (table) =>
           transaction(() => {
-            for (const statement of createStatements(table)) db.exec(statement);
+            for (const statement of createStatements(table)) {
+              db.exec(statement);
+            }
           }),
       }),
 
@@ -180,7 +200,9 @@ function sqliteRepository(db: DatabaseSync): BookmarkRepository {
           'SELECT "id", "name", "deposit", "currency", "created_at", "updated_at" FROM "bookmarks" WHERE "key" = ?',
         )
         .get(key);
-      if (row === undefined) return Promise.resolve(undefined);
+      if (row === undefined) {
+        return Promise.resolve(undefined);
+      }
       const items = all(
         `SELECT "symbol", "quantity", "currency", "average_cost", "created_at", "updated_at"
          FROM "bookmark_items" WHERE "bookmark_id" = ? ORDER BY "id"`,
@@ -191,7 +213,9 @@ function sqliteRepository(db: DatabaseSync): BookmarkRepository {
 
     create: (key, name, symbols) =>
       transaction(() => {
-        if (findId(key) !== undefined) throw bookmarkExists(key);
+        if (findId(key) !== undefined) {
+          throw bookmarkExists(key);
+        }
         const at = now();
         const { lastInsertRowid } = run(
           'INSERT INTO "bookmarks" ("key", "name", "created_at", "updated_at") VALUES (?, ?, ?, ?)',
@@ -239,7 +263,9 @@ function sqliteRepository(db: DatabaseSync): BookmarkRepository {
         const statement = db.prepare(
           `UPDATE "bookmark_items" SET ${set.sql} WHERE "bookmark_id" = ? AND "symbol" = ?`,
         );
-        for (const symbol of symbols) statement.run(...(set.params as SQLInputValue[]), id, symbol);
+        for (const symbol of symbols) {
+          statement.run(...(set.params as SQLInputValue[]), id, symbol);
+        }
         touch(id, at);
       }),
 

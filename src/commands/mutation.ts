@@ -34,7 +34,9 @@ export function withYesAndOutput(command: Command): Command {
 }
 
 export function checkPrice(orderType: string, price: string | undefined, flag: string): void {
-  if (orderType === 'LIMIT' && price === undefined) throw new Error(`${flag} is required for a LIMIT order.`);
+  if (orderType === 'LIMIT' && price === undefined) {
+    throw new Error(`${flag} is required for a LIMIT order.`);
+  }
   if (orderType === 'MARKET' && price !== undefined) {
     throw new Error(`${flag} is not allowed for a MARKET order.`);
   }

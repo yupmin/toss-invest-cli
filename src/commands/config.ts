@@ -131,7 +131,9 @@ export function createConfigCommand(deps: ConfigDeps = defaultDeps): Command {
     .action((name: SettingName, value: string) => {
       const { key, check } = SETTINGS[name];
       const result = check(value);
-      if (result !== true) throw new InvalidArgumentError(`${name} ${result}.`);
+      if (result !== true) {
+        throw new InvalidArgumentError(`${name} ${result}.`);
+      }
       const path = writeEnv(deps.cwd(), { [key]: value });
       console.log(`Saved ${key}=${value} to ${path}`);
     });
@@ -171,13 +173,17 @@ export function createConfigCommand(deps: ConfigDeps = defaultDeps): Command {
         console.log(GENERATE_HINT);
         return;
       }
-      if (options.path !== undefined) throw new InvalidArgumentError('--path applies only to sqlite.');
+      if (options.path !== undefined) {
+        throw new InvalidArgumentError('--path applies only to sqlite.');
+      }
       const hostValue = await deps.prompt.input('MySQL host (host or host:port):', validateHost);
       const user = await deps.prompt.input('MySQL username:', validateValue);
       const password = await deps.prompt.password('MySQL password (empty for none):', validatePassword);
       const name = await deps.prompt.input('MySQL database:', validateValue);
       const host = parseHost(hostValue);
-      if (typeof host === 'string') throw new InvalidArgumentError(host);
+      if (typeof host === 'string') {
+        throw new InvalidArgumentError(host);
+      }
       const mysql: MysqlConfig = {
         kind,
         ...host,
@@ -224,7 +230,9 @@ export function createConfigCommand(deps: ConfigDeps = defaultDeps): Command {
           console.log(`Table ${table} already exists and matches`);
         } else {
           console.log(`Table ${table} already exists but differs:`);
-          for (const mismatch of mismatches) console.warn(`  ${mismatch}`);
+          for (const mismatch of mismatches) {
+            console.warn(`  ${mismatch}`);
+          }
         }
       }
       const count = reports.reduce((sum, report) => sum + report.mismatches.length, 0);

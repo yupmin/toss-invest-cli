@@ -82,7 +82,9 @@ export interface ColumnTypes {
 
 /** `NOT NULL`, then the `DEFAULT` clause when the column has one. */
 export function columnConstraints(column: ColumnSpec): string {
-  if (column.default === undefined) return 'NOT NULL';
+  if (column.default === undefined) {
+    return 'NOT NULL';
+  }
   const literal = typeof column.default === 'number' ? String(column.default) : `'${column.default}'`;
   return `NOT NULL DEFAULT ${literal}`;
 }
@@ -111,12 +113,16 @@ function columnMismatches(
     const expected = `${types.sqlType(column)} ${columnConstraints(column)}`;
     const at = `${table.name}.${column.name}`;
     const existing = found.get(column.name);
-    if (existing === undefined) return [`${at}: missing, expected ${expected}`];
+    if (existing === undefined) {
+      return [`${at}: missing, expected ${expected}`];
+    }
     const problems: string[] = [];
     if (!types.matches(column, existing.type)) {
       problems.push(`${at}: type ${existing.type}, expected ${expected}`);
     }
-    if (existing.nullable) problems.push(`${at}: NULL, expected ${expected}`);
+    if (existing.nullable) {
+      problems.push(`${at}: NULL, expected ${expected}`);
+    }
     if (!sameDefault(column, existing.default)) {
       problems.push(`${at}: default ${existing.default ?? 'none'}, expected ${expected}`);
     }

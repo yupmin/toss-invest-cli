@@ -8,7 +8,9 @@ import { loadDatabaseConfig, parseHost } from '../../src/database/config.js';
 let dir: string;
 
 function clearEnv(): void {
-  for (const key of Object.values(ENV_KEYS)) Reflect.deleteProperty(process.env, key);
+  for (const key of Object.values(ENV_KEYS)) {
+    Reflect.deleteProperty(process.env, key);
+  }
 }
 
 beforeEach(async () => {

@@ -54,7 +54,9 @@ export function envFilePath(dir: string): string {
 }
 
 export function validateValue(value: string): true | string {
-  if (value === '') return 'Value must not be empty';
+  if (value === '') {
+    return 'Value must not be empty';
+  }
   if (/['\n\r]/.test(value)) {
     return 'Value must not contain single quotes or line breaks';
   }
@@ -64,7 +66,9 @@ export function validateValue(value: string): true | string {
 function quote(key: string, value: string): string {
   for (const q of QUOTES) {
     const line = `${key}=${q}${value}${q}`;
-    if (parseEnv(line)[key] === value) return line;
+    if (parseEnv(line)[key] === value) {
+      return line;
+    }
   }
   throw new Error(`Cannot serialize value of ${key}`);
 }
@@ -72,9 +76,13 @@ function quote(key: string, value: string): string {
 /** Sets each key in `<dir>/.env`, or removes it when its value is `undefined`. */
 export function writeEnv(dir: string, values: Record<string, string | undefined>): string {
   for (const [key, value] of Object.entries(values)) {
-    if (value === undefined) continue;
+    if (value === undefined) {
+      continue;
+    }
     const result = validateValue(value);
-    if (result !== true) throw new Error(`${key}: ${result}`);
+    if (result !== true) {
+      throw new Error(`${key}: ${result}`);
+    }
   }
 
   const path = envFilePath(dir);
@@ -91,7 +99,9 @@ export function writeEnv(dir: string, values: Record<string, string | undefined>
 
 export function loadEnvFile(dir: string): boolean {
   const path = envFilePath(dir);
-  if (!existsSync(path)) return false;
+  if (!existsSync(path)) {
+    return false;
+  }
   process.loadEnvFile(path);
   return true;
 }
@@ -101,7 +111,9 @@ const SHOW_HEAD_FROM = 20;
 
 /** Under 20 chars: only the last 8 show. 20 or more: the first and last 8 show. */
 export function maskSecret(secret: string): string {
-  if (secret.length <= VISIBLE) return '*'.repeat(secret.length);
+  if (secret.length <= VISIBLE) {
+    return '*'.repeat(secret.length);
+  }
   const head = secret.length >= SHOW_HEAD_FROM ? secret.slice(0, VISIBLE) : '';
   const tail = secret.slice(-VISIBLE);
   return head + '*'.repeat(secret.length - head.length - VISIBLE) + tail;
@@ -140,7 +152,9 @@ export function loadDefaultAccount(dir: string): string | undefined {
 export function loadTimeZone(dir: string): string {
   loadEnvFile(dir);
   const value = process.env[ENV_KEYS.timeZone];
-  if (value === undefined || value === '') return systemTimeZone();
+  if (value === undefined || value === '') {
+    return systemTimeZone();
+  }
   if (!isTimeZone(value)) {
     throw new Error(`${ENV_KEYS.timeZone} is not an IANA time zone: '${value}'. Run \`toss-invest-cli config set timezone <zone>\`.`);
   }

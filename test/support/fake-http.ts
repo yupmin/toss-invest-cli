@@ -40,7 +40,9 @@ export function fakeHttp(handle: Handler | (Response | Error)[]) {
       };
       requests.push(request);
       const outcome = next(request);
-      if (outcome instanceof Error) throw outcome;
+      if (outcome instanceof Error) {
+        throw outcome;
+      }
       return outcome;
     },
     sleep: (ms) => {

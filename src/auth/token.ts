@@ -38,7 +38,9 @@ export function tokenFilePath(stateDir: string): string {
 }
 
 function isTokenResponse(value: unknown): value is TokenResponse {
-  if (typeof value !== 'object' || value === null) return false;
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
   const body = value as Record<string, unknown>;
   return (
     typeof body.access_token === 'string' &&
@@ -52,7 +54,9 @@ function isTokenResponse(value: unknown): value is TokenResponse {
 }
 
 function isStoredToken(value: unknown): value is StoredToken {
-  if (typeof value !== 'object' || value === null) return false;
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
   const token = value as Record<string, unknown>;
   return (
     typeof token.clientId === 'string' &&
@@ -138,7 +142,9 @@ export function purgeToken(stateDir: string): boolean {
     rmSync(tokenFilePath(stateDir));
     return true;
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return false;
+    }
     throw error;
   }
 }

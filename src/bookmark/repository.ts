@@ -213,7 +213,9 @@ export async function openBookmarkRepository(
 ): Promise<BookmarkRepository> {
   // Imported on demand so that commands without bookmarks load no driver.
   if (config.kind === 'sqlite') {
-    if (create) createSqliteFile(config);
+    if (create) {
+      createSqliteFile(config);
+    }
     const { openSqliteRepository, isMissingTable } = await import('./sqlite-repository.js');
     return translateMissingTable(openSqliteRepository(config), isMissingTable);
   }

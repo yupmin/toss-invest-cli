@@ -34,11 +34,17 @@ interface HostAndPort {
 /** `host` or `host:port`, with a port from 1 to 65535. */
 export function parseHost(value: string): HostAndPort | string {
   const match = /^([^\s:]+)(?::(\d+))?$/.exec(value.trim());
-  if (match === null) return 'use host or host:port, such as localhost or db.example.com:3306';
+  if (match === null) {
+    return 'use host or host:port, such as localhost or db.example.com:3306';
+  }
   const [, host = '', port] = match;
-  if (port === undefined) return { host };
+  if (port === undefined) {
+    return { host };
+  }
   const number = Number(port);
-  if (number < 1 || number > 65535) return 'the port must be from 1 to 65535';
+  if (number < 1 || number > 65535) {
+    return 'the port must be from 1 to 65535';
+  }
   return { host, port: number };
 }
 
@@ -49,7 +55,9 @@ export function createSqliteFile(config: SqliteConfig): void {
 }
 
 export function describeDatabase(config: DatabaseConfig): string {
-  if (config.kind === 'sqlite') return `SQLite ${config.path}`;
+  if (config.kind === 'sqlite') {
+    return `SQLite ${config.path}`;
+  }
   const port = config.port === undefined ? '' : `:${String(config.port)}`;
   return `MySQL ${config.user}@${config.host}${port}/${config.database}`;
 }

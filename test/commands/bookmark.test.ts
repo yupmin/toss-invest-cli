@@ -61,7 +61,9 @@ async function run(args: string[], isTTY = false) {
   const command = createBookmarkCommand({
     isTTY: () => isTTY,
     context: () => {
-      if (!hasCredentials) throw new Error('Missing credentials');
+      if (!hasCredentials) {
+        throw new Error('Missing credentials');
+      }
       return {
         credentials: { clientId: 'client-1', clientSecret: 's3cr3t' },
         stateDir: join(dir, '.state-dir'),

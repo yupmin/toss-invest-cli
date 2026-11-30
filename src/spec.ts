@@ -14,7 +14,9 @@ export interface Spec {
 }
 
 export function isSpec(value: unknown): value is Spec {
-  if (typeof value !== 'object' || value === null) return false;
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
   const { openapi, info } = value as Record<string, unknown>;
   return (
     typeof openapi === 'string' &&
@@ -26,12 +28,16 @@ export function isSpec(value: unknown): value is Spec {
 
 export function readLocalSpec(file: string): Spec {
   const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
-  if (!isSpec(parsed)) throw new Error(`${file} is not an OpenAPI document`);
+  if (!isSpec(parsed)) {
+    throw new Error(`${file} is not an OpenAPI document`);
+  }
   return parsed;
 }
 
 export async function fetchLiveSpec(http: Partial<SendDeps> = {}): Promise<Spec> {
   const spec = await send<unknown>({ method: 'GET', path: LIVE_SPEC_PATH }, http);
-  if (!isSpec(spec)) throw new Error(`${LIVE_SPEC_PATH} is not an OpenAPI document`);
+  if (!isSpec(spec)) {
+    throw new Error(`${LIVE_SPEC_PATH} is not an OpenAPI document`);
+  }
   return spec;
 }

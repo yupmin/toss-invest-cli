@@ -31,7 +31,9 @@ import { formatError } from './http/errors.js';
 // Node 22 prints an ExperimentalWarning when `node:sqlite` loads, which would mix into command output.
 const emitWarning = Reflect.get(process, 'emitWarning') as (...args: unknown[]) => void;
 Reflect.set(process, 'emitWarning', (warning: unknown, ...rest: unknown[]) => {
-  if (rest[0] === 'ExperimentalWarning' && String(warning).includes('SQLite')) return;
+  if (rest[0] === 'ExperimentalWarning' && String(warning).includes('SQLite')) {
+    return;
+  }
   Reflect.apply(emitWarning, process, [warning, ...rest]);
 });
 

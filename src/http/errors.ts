@@ -18,8 +18,12 @@ export class TossApiError extends Error {
   ) {
     super(message);
     this.code = details.code;
-    if (details.status !== undefined) this.status = details.status;
-    if (details.requestId !== undefined) this.requestId = details.requestId;
+    if (details.status !== undefined) {
+      this.status = details.status;
+    }
+    if (details.requestId !== undefined) {
+      this.requestId = details.requestId;
+    }
   }
 }
 
@@ -90,8 +94,12 @@ export function networkError(error: Error): TossApiError {
  * addresses, falls back to the error's code, then its name.
  */
 export function errorMessage(error: unknown): string {
-  if (!(error instanceof Error)) return String(error);
-  if (error.message !== '') return error.message;
+  if (!(error instanceof Error)) {
+    return String(error);
+  }
+  if (error.message !== '') {
+    return error.message;
+  }
   const { code } = error as { code?: unknown };
   return typeof code === 'string' ? code : error.name;
 }
@@ -100,8 +108,12 @@ export function errorMessage(error: unknown): string {
 export function formatError(error: unknown): string {
   if (error instanceof TossApiError) {
     const details = [`code: ${error.code}`];
-    if (error.status !== undefined) details.push(`status: ${String(error.status)}`);
-    if (error.requestId !== undefined) details.push(`requestId: ${error.requestId}`);
+    if (error.status !== undefined) {
+      details.push(`status: ${String(error.status)}`);
+    }
+    if (error.requestId !== undefined) {
+      details.push(`requestId: ${error.requestId}`);
+    }
     return `Error: ${error.message} (${details.join(', ')})`;
   }
   return `Error: ${errorMessage(error)}`;

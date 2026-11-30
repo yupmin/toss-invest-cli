@@ -63,7 +63,9 @@ function condition(options: GroupOptions, leg: Leg): Condition | undefined {
   const side = options[`${leg}Side`];
   const trigger = options[`${leg}Trigger`];
   const price = options[`${leg}Price`];
-  if (side === undefined && trigger === undefined && price === undefined) return undefined;
+  if (side === undefined && trigger === undefined && price === undefined) {
+    return undefined;
+  }
   if (side === undefined || trigger === undefined) {
     throw new Error(`Give both --${leg}-side and --${leg}-trigger.`);
   }
@@ -74,7 +76,9 @@ function condition(options: GroupOptions, leg: Leg): Condition | undefined {
 function groupBody(options: GroupOptions) {
   const first = condition(options, 'first');
   const second = condition(options, 'second');
-  if (first === undefined) throw new Error('Give --first-side and --first-trigger.');
+  if (first === undefined) {
+    throw new Error('Give --first-side and --first-trigger.');
+  }
   if (options.type === 'SINGLE' && second !== undefined) {
     throw new Error('A SINGLE conditional order has no --second-* options.');
   }

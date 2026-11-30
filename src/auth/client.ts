@@ -37,7 +37,9 @@ export async function callApi<T>(request: ApiRequest, ctx: ApiContext): Promise<
   try {
     return await send<T>({ ...request, token: token.accessToken }, ctx.http);
   } catch (error) {
-    if (!isStaleToken(error)) throw error;
+    if (!isStaleToken(error)) {
+      throw error;
+    }
   }
   const fresh = await issueToken(ctx.credentials, ctx);
   return send<T>({ ...request, token: fresh.accessToken }, ctx.http);

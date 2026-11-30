@@ -310,6 +310,14 @@ describe('config database', () => {
     await expect(envFile()).rejects.toThrow('ENOENT');
   });
 
+  it('names the error code when the driver gives no message', async () => {
+    checkDatabase = () => Promise.reject(Object.assign(new AggregateError([], ''), { code: 'ECONNREFUSED' }));
+
+    await expect(run(['database', 'mysql'], ['db.local', 'me', 'pw', 'stocks'])).rejects.toThrow(
+      'Cannot connect to MySQL me@db.local/stocks: ECONNREFUSED. Nothing was saved.',
+    );
+  });
+
   it('rejects an unknown driver and --path with mysql', async () => {
     await expect(run(['database', 'postgres'])).rejects.toThrow('Allowed choices are sqlite, mysql');
     await expect(run(['database', 'mysql', '--path', 'x.db'])).rejects.toThrow(

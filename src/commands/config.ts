@@ -21,6 +21,7 @@ import {
   type DatabaseKind,
   type MysqlConfig,
 } from '../database/config.js';
+import { errorMessage } from '../http/errors.js';
 import { systemTimeZone, timeZoneChoices } from '../time/timezone.js';
 
 export type Validate = (value: string) => true | string;
@@ -65,15 +66,6 @@ function validateHost(value: string): true | string {
 
 function validatePassword(value: string): true | string {
   return value === '' || validateValue(value);
-}
-
-/** The driver's reason; a refused connection on several addresses has an empty message. */
-/** The error's message without a final period, so it can sit inside a sentence. */
-function reason(error: unknown): string {
-  if (!(error instanceof Error)) return String(error).replace(/\.$/, '');
-  const { code } = error as { code?: unknown };
-  const message = error.message.replace(/\.$/, '');
-  return message !== '' ? message : typeof code === 'string' ? code : error.name;
 }
 
 function settingArgument(): Argument {
@@ -196,10 +188,10 @@ export function createConfigCommand(deps: ConfigDeps = defaultDeps): Command {
       try {
         await deps.checkDatabase(mysql);
       } catch (error) {
-        throw new Error(
-          `Cannot connect to ${describeDatabase(mysql)}: ${reason(error)}. Nothing was saved.`,
-          { cause: error },
-        );
+        const reason = errorMessage(error).replace(/\.$/, '');
+        throw new Error(`Cannot connect to ${describeDatabase(mysql)}: ${reason}. Nothing was saved.`, {
+          cause: error,
+        });
       }
       const envPath = writeEnv(dir, {
         [ENV_KEYS.database]: kind,

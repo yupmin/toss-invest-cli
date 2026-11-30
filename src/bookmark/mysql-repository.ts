@@ -4,7 +4,6 @@ import {
   CURRENCIES,
   generateSchema,
   nullability,
-  TABLES_MISSING,
   type ColumnSpec,
   type ColumnTypes,
   type TableSpec,
@@ -82,19 +81,8 @@ function toItem(row: RowDataPacket): BookmarkItem {
   };
 }
 
-function translate(error: unknown): Error {
-  if ((error as { code?: unknown }).code === 'ER_NO_SUCH_TABLE') {
-    return new Error(TABLES_MISSING, { cause: error });
-  }
-  return error instanceof Error ? error : new Error(String(error));
-}
-
-async function guard<T>(work: () => Promise<T>): Promise<T> {
-  try {
-    return await work();
-  } catch (error) {
-    throw translate(error);
-  }
+export function isMissingTable(error: unknown): boolean {
+  return (error as { code?: unknown }).code === 'ER_NO_SUCH_TABLE';
 }
 
 export async function openMysqlRepository(config: MysqlConfig): Promise<BookmarkRepository> {
@@ -171,136 +159,118 @@ function mysqlRepository(connection: Connection): BookmarkRepository {
     generateSchema: () =>
       generateSchema({
         types: COLUMN_TYPES,
-        columns: (table) =>
-          guard(async () =>
-            (
-              await rows(
-                `SELECT COLUMN_NAME AS name, COLUMN_TYPE AS type, IS_NULLABLE AS nullable
-                 FROM information_schema.COLUMNS
-                 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? ORDER BY ORDINAL_POSITION`,
-                [table],
-              )
-            ).map((row) => ({
-              name: row.name as string,
-              type: row.type as string,
-              nullable: row.nullable === 'YES',
-            })),
-          ),
-        create: (table) =>
-          guard(async () => {
-            await run(createStatement(table));
-          }),
+        columns: async (table) =>
+          (
+            await rows(
+              `SELECT COLUMN_NAME AS name, COLUMN_TYPE AS type, IS_NULLABLE AS nullable
+               FROM information_schema.COLUMNS
+               WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? ORDER BY ORDINAL_POSITION`,
+              [table],
+            )
+          ).map((row) => ({
+            name: row.name as string,
+            type: row.type as string,
+            nullable: row.nullable === 'YES',
+          })),
+        create: async (table) => {
+          await run(createStatement(table));
+        },
       }),
 
-    list: () =>
-      guard(async () =>
-        (
-          await rows(
-            `SELECT b.\`key\`, b.\`name\`, COUNT(i.\`id\`) AS item_count
-             FROM \`bookmarks\` b LEFT JOIN \`bookmark_items\` i ON i.\`bookmark_id\` = b.\`id\`
-             GROUP BY b.\`id\`, b.\`key\`, b.\`name\` ORDER BY b.\`key\``,
-          )
-        ).map((row) => ({
-          key: row.key as string,
-          name: row.name as string,
-          itemCount: Number(row.item_count),
-        })),
-      ),
+    list: async () =>
+      (
+        await rows(
+          `SELECT b.\`key\`, b.\`name\`, COUNT(i.\`id\`) AS item_count
+           FROM \`bookmarks\` b LEFT JOIN \`bookmark_items\` i ON i.\`bookmark_id\` = b.\`id\`
+           GROUP BY b.\`id\`, b.\`key\`, b.\`name\` ORDER BY b.\`key\``,
+        )
+      ).map((row) => ({
+        key: row.key as string,
+        name: row.name as string,
+        itemCount: Number(row.item_count),
+      })),
 
-    find: (key) =>
-      guard(async () => {
-        const [row] = await rows(
-          'SELECT `id`, `name`, `created_at`, `updated_at` FROM `bookmarks` WHERE `key` = ?',
-          [key],
-        );
-        if (row === undefined) return undefined;
-        const items = await rows(
-          'SELECT `symbol`, `quantity`, `currency`, `average_cost`, `created_at`, `updated_at` FROM `bookmark_items` WHERE `bookmark_id` = ? ORDER BY `id`',
-          [row.id],
-        );
-        return {
-          key,
-          name: row.name as string,
-          createdAt: (row.created_at as Date).toISOString(),
-          updatedAt: (row.updated_at as Date).toISOString(),
-          items: items.map(toItem),
-        };
-      }),
+    find: async (key) => {
+      const [row] = await rows(
+        'SELECT `id`, `name`, `created_at`, `updated_at` FROM `bookmarks` WHERE `key` = ?',
+        [key],
+      );
+      if (row === undefined) return undefined;
+      const items = await rows(
+        'SELECT `symbol`, `quantity`, `currency`, `average_cost`, `created_at`, `updated_at` FROM `bookmark_items` WHERE `bookmark_id` = ? ORDER BY `id`',
+        [row.id],
+      );
+      return {
+        key,
+        name: row.name as string,
+        createdAt: (row.created_at as Date).toISOString(),
+        updatedAt: (row.updated_at as Date).toISOString(),
+        items: items.map(toItem),
+      };
+    },
 
     create: (key, name, symbols) =>
-      guard(() =>
-        transaction(async () => {
-          if ((await lockId(key)) !== undefined) throw bookmarkExists(key);
-          const at = new Date();
-          const { insertId } = await run(
-            'INSERT INTO `bookmarks` (`key`, `name`, `created_at`, `updated_at`) VALUES (?, ?, ?, ?)',
-            [key, name, at, at],
-          );
-          await insertItems(insertId, symbols, {}, at);
-        }),
-      ),
+      transaction(async () => {
+        if ((await lockId(key)) !== undefined) throw bookmarkExists(key);
+        const at = new Date();
+        const { insertId } = await run(
+          'INSERT INTO `bookmarks` (`key`, `name`, `created_at`, `updated_at`) VALUES (?, ?, ?, ?)',
+          [key, name, at, at],
+        );
+        await insertItems(insertId, symbols, {}, at);
+      }),
 
     update: (key, changes) =>
-      guard(() =>
-        transaction(async () => {
-          const id = await requireId(key);
-          const at = new Date();
-          if (changes.name !== undefined) {
-            await run('UPDATE `bookmarks` SET `name` = ? WHERE `id` = ?', [changes.name, id]);
-          }
-          if (changes.symbols !== undefined) {
-            const next = changes.symbols;
-            const current = (
-              await rows('SELECT `symbol` FROM `bookmark_items` WHERE `bookmark_id` = ?', [id])
-            ).map((row) => row.symbol as string);
-            await deleteItems(id, current.filter((symbol) => !next.includes(symbol)));
-            await insertItems(id, next.filter((symbol) => !current.includes(symbol)), {}, at);
-          }
-          await touch(id, at);
-        }),
-      ),
+      transaction(async () => {
+        const id = await requireId(key);
+        const at = new Date();
+        if (changes.name !== undefined) {
+          await run('UPDATE `bookmarks` SET `name` = ? WHERE `id` = ?', [changes.name, id]);
+        }
+        if (changes.symbols !== undefined) {
+          const next = changes.symbols;
+          const current = (
+            await rows('SELECT `symbol` FROM `bookmark_items` WHERE `bookmark_id` = ?', [id])
+          ).map((row) => row.symbol as string);
+          await deleteItems(id, current.filter((symbol) => !next.includes(symbol)));
+          await insertItems(id, next.filter((symbol) => !current.includes(symbol)), {}, at);
+        }
+        await touch(id, at);
+      }),
 
     destroy: (key) =>
-      guard(() =>
-        transaction(async () => {
-          await run('DELETE FROM `bookmarks` WHERE `id` = ?', [await requireId(key)]);
-        }),
-      ),
+      transaction(async () => {
+        await run('DELETE FROM `bookmarks` WHERE `id` = ?', [await requireId(key)]);
+      }),
 
     attachItems: (key, symbols, fields) =>
-      guard(() =>
-        transaction(async () => {
-          const id = await requireId(key);
-          const at = new Date();
-          await insertItems(id, symbols, fields, at);
-          await touch(id, at);
-        }),
-      ),
+      transaction(async () => {
+        const id = await requireId(key);
+        const at = new Date();
+        await insertItems(id, symbols, fields, at);
+        await touch(id, at);
+      }),
 
     updateItems: (key, symbols, fields) =>
-      guard(() =>
-        transaction(async () => {
-          const columns = itemFieldColumns(fields);
-          const id = await requireId(key);
-          const at = new Date();
-          for (const symbol of symbols) {
-            await run(
-              `UPDATE \`bookmark_items\` SET ${columns.map(([column]) => `${q(column)} = ?, `).join('')}\`updated_at\` = ? WHERE \`bookmark_id\` = ? AND \`symbol\` = ?`,
-              [...columns.map(([, value]) => value), at, id, symbol],
-            );
-          }
-          await touch(id, at);
-        }),
-      ),
+      transaction(async () => {
+        const columns = itemFieldColumns(fields);
+        const id = await requireId(key);
+        const at = new Date();
+        for (const symbol of symbols) {
+          await run(
+            `UPDATE \`bookmark_items\` SET ${columns.map(([column]) => `${q(column)} = ?, `).join('')}\`updated_at\` = ? WHERE \`bookmark_id\` = ? AND \`symbol\` = ?`,
+            [...columns.map(([, value]) => value), at, id, symbol],
+          );
+        }
+        await touch(id, at);
+      }),
 
     detachItems: (key, symbols) =>
-      guard(() =>
-        transaction(async () => {
-          const id = await requireId(key);
-          await deleteItems(id, symbols);
-          await touch(id, new Date());
-        }),
-      ),
+      transaction(async () => {
+        const id = await requireId(key);
+        await deleteItems(id, symbols);
+        await touch(id, new Date());
+      }),
 
     close: () => connection.end(),
   };

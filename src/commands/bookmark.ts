@@ -7,6 +7,7 @@ import {
   bookmarkMissing,
   itemFieldColumns,
   openBookmarkRepository,
+  withBookmarkRepository,
   type Bookmark,
   type BookmarkRepository,
   type ItemFields,
@@ -105,15 +106,6 @@ const KEY_HELP = `bookmark key (${KEY_RULE})`;
 const SYMBOLS_HELP = 'stock code, or comma-separated codes (e.g. 005930,AAPL), in any case';
 
 export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command {
-  async function withRepository<T>(work: (repository: BookmarkRepository) => Promise<T>): Promise<T> {
-    const repository = await deps.openRepository();
-    try {
-      return await work(repository);
-    } finally {
-      await repository.close();
-    }
-  }
-
   async function requireBookmark(repository: BookmarkRepository, key: string): Promise<Bookmark> {
     const bookmark = await repository.find(key);
     if (bookmark === undefined) throw bookmarkMissing(key);
@@ -127,7 +119,7 @@ export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command
   addOutputOptions(
     bookmark.command('list').description('List the bookmarks with their item counts'),
   ).action(async (options: OutputOptions) => {
-    const summaries = await withRepository((repository) => repository.list());
+    const summaries = await withBookmarkRepository(deps.openRepository, (repository) => repository.list());
     const rows = summaries.map(({ key, name, itemCount }) => ({ key, name, 'item-counts': itemCount }));
     console.log(formatResult(rows, options, deps.isTTY()));
   });
@@ -140,7 +132,7 @@ export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command
     .option('--items <symbols>', 'stock codes to start with, comma-separated', splitSymbols)
     .action(async (key: string, options: { name: string; items?: string[] }) => {
       const symbols = options.items ?? [];
-      await withRepository(async (repository) => {
+      await withBookmarkRepository(deps.openRepository, async (repository) => {
         if ((await repository.find(key)) !== undefined) throw bookmarkExists(key);
         const unknown = await unknownSymbols(symbols, deps.context);
         if (unknown.length > 0) {
@@ -167,7 +159,7 @@ export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command
       if (name === undefined && items === undefined) {
         throw new InvalidArgumentError('give --name, --items or both.');
       }
-      await withRepository(async (repository) => {
+      await withBookmarkRepository(deps.openRepository, async (repository) => {
         await requireBookmark(repository, key);
         if (items !== undefined) {
           const unknown = await unknownSymbols(items, deps.context);
@@ -190,7 +182,7 @@ export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command
     .argument('<key>', KEY_HELP, parseKey)
     .option('--yes', 'confirm the deletion')
     .action(async (key: string, options: { yes?: boolean }) => {
-      await withRepository(async (repository) => {
+      await withBookmarkRepository(deps.openRepository, async (repository) => {
         await requireBookmark(repository, key);
         if (options.yes !== true) {
           throw new Error(
@@ -208,7 +200,7 @@ export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command
       .description("Print a bookmark's name and its items with quantity, currency and average cost")
       .argument('<key>', KEY_HELP, parseKey),
   ).action(async (key: string, options: OutputOptions) => {
-    const found = await withRepository((repository) => requireBookmark(repository, key));
+    const found = await withBookmarkRepository(deps.openRepository, (repository) => requireBookmark(repository, key));
     const format = options.format ?? defaultFormat(deps.isTTY());
     if (format === 'json' || options.jsonPath !== undefined) {
       const result = {
@@ -236,7 +228,7 @@ export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command
       .argument('<key>', KEY_HELP, parseKey)
       .argument('<symbols>', SYMBOLS_HELP, parseSymbols),
   ).action(async (key: string, symbols: string[], options: ItemFields) => {
-    const added = await withRepository(async (repository) => {
+    const added = await withBookmarkRepository(deps.openRepository, async (repository) => {
       const current = await requireBookmark(repository, key);
       const unknown = new Set(await unknownSymbols(symbols, deps.context));
       const present = new Set(current.items.map((item) => item.symbol));
@@ -266,7 +258,7 @@ export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command
     if (itemFieldColumns(options).length === 0) {
       throw new InvalidArgumentError('give --quantity, --average-cost, --currency or several.');
     }
-    await withRepository(async (repository) => {
+    await withBookmarkRepository(deps.openRepository, async (repository) => {
       const current = await requireBookmark(repository, key);
       const present = new Set(current.items.map((item) => item.symbol));
       const absent = symbols.filter((symbol) => !present.has(symbol));
@@ -286,7 +278,7 @@ export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command
     .argument('<key>', KEY_HELP, parseKey)
     .argument('<symbols>', SYMBOLS_HELP, parseSymbols)
     .action(async (key: string, symbols: string[]) => {
-      const removed = await withRepository(async (repository) => {
+      const removed = await withBookmarkRepository(deps.openRepository, async (repository) => {
         const current = await requireBookmark(repository, key);
         const present = new Set(current.items.map((item) => item.symbol));
         const toRemove: string[] = [];

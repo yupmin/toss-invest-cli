@@ -1,5 +1,5 @@
 import type { DatabaseConfig } from '../database/config.js';
-import { KEY_MAX_LENGTH, type Currency, type TableReport } from '../database/schema.js';
+import { KEY_MAX_LENGTH, TABLES_MISSING, type Currency, type TableReport } from '../database/schema.js';
 
 export type { Currency } from '../database/schema.js';
 
@@ -91,12 +91,45 @@ export function itemFieldColumns(fields: ItemFields): [string, number | string][
   });
 }
 
+/** Every method of `repository`, with the driver's missing-table error turned into `TABLES_MISSING`. */
+function translateMissingTable(
+  repository: BookmarkRepository,
+  isMissingTable: (error: unknown) => boolean,
+): BookmarkRepository {
+  const methods = Object.entries(repository) as [string, (...args: never[]) => Promise<unknown>][];
+  return Object.fromEntries(
+    methods.map(([name, method]) => [
+      name,
+      async (...args: never[]) => {
+        try {
+          return await method(...args);
+        } catch (error) {
+          throw isMissingTable(error) ? new Error(TABLES_MISSING, { cause: error }) : error;
+        }
+      },
+    ]),
+  ) as unknown as BookmarkRepository;
+}
+
 export async function openBookmarkRepository(config: DatabaseConfig): Promise<BookmarkRepository> {
   // Imported on demand so that commands without bookmarks load no driver.
   if (config.kind === 'sqlite') {
-    const { openSqliteRepository } = await import('./sqlite-repository.js');
-    return openSqliteRepository(config);
+    const { openSqliteRepository, isMissingTable } = await import('./sqlite-repository.js');
+    return translateMissingTable(await openSqliteRepository(config), isMissingTable);
   }
-  const { openMysqlRepository } = await import('./mysql-repository.js');
-  return openMysqlRepository(config);
+  const { openMysqlRepository, isMissingTable } = await import('./mysql-repository.js');
+  return translateMissingTable(await openMysqlRepository(config), isMissingTable);
+}
+
+/** Opens the repository from a configuration or an opener, runs `work`, and always closes it. */
+export async function withBookmarkRepository<T>(
+  source: DatabaseConfig | (() => Promise<BookmarkRepository>),
+  work: (repository: BookmarkRepository) => Promise<T>,
+): Promise<T> {
+  const repository = await (typeof source === 'function' ? source() : openBookmarkRepository(source));
+  try {
+    return await work(repository);
+  } finally {
+    await repository.close();
+  }
 }

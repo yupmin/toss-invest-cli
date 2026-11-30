@@ -6,7 +6,6 @@ import {
   CURRENCIES,
   generateSchema,
   nullability,
-  TABLES_MISSING,
   type ColumnSpec,
   type ColumnTypes,
   type TableSpec,
@@ -15,7 +14,6 @@ import {
   bookmarkExists,
   bookmarkMissing,
   itemFieldColumns,
-  type Bookmark,
   type BookmarkItem,
   type BookmarkRepository,
   type Currency,
@@ -85,19 +83,8 @@ function toItem(row: Row): BookmarkItem {
   };
 }
 
-function translate(error: unknown): Error {
-  if (!(error instanceof Error)) return new Error(String(error));
-  if (error.message.startsWith('no such table:')) return new Error(TABLES_MISSING, { cause: error });
-  return error;
-}
-
-/** Runs `work` synchronously and settles with its result or its translated error. */
-function settle<T>(work: () => T): Promise<T> {
-  try {
-    return Promise.resolve(work());
-  } catch (error) {
-    return Promise.reject(translate(error));
-  }
+export function isMissingTable(error: unknown): boolean {
+  return error instanceof Error && error.message.startsWith('no such table:');
 }
 
 const EXPERIMENTAL_WARNING = 'SQLite is an experimental feature';
@@ -126,12 +113,18 @@ export async function openSqliteRepository(config: SqliteConfig): Promise<Bookma
   return sqliteRepository(db);
 }
 
+/**
+ * `node:sqlite` is synchronous, so a failing method throws instead of returning a
+ * rejected promise. `openBookmarkRepository` wraps every method, which turns the
+ * throw into a rejection.
+ */
 function sqliteRepository(db: DatabaseSync): BookmarkRepository {
   const all = (sql: string, ...params: SQLInputValue[]) => db.prepare(sql).all(...params);
   const run = (sql: string, ...params: SQLInputValue[]) => db.prepare(sql).run(...params);
   const now = () => new Date().toISOString();
 
-  function transaction(work: () => void): void {
+  /** Runs `work` in a transaction. Like every method here, it throws synchronously. */
+  function transaction(work: () => void): Promise<void> {
     db.exec('BEGIN IMMEDIATE');
     try {
       work();
@@ -140,6 +133,7 @@ function sqliteRepository(db: DatabaseSync): BookmarkRepository {
       db.exec('ROLLBACK');
       throw error;
     }
+    return Promise.resolve();
   }
 
   function findId(key: string): number | undefined {
@@ -187,7 +181,7 @@ function sqliteRepository(db: DatabaseSync): BookmarkRepository {
       generateSchema({
         types: COLUMN_TYPES,
         columns: (table) =>
-          settle(() =>
+          Promise.resolve(
             all('SELECT "name", "type", "notnull", "pk" FROM pragma_table_info(?)', table).map(
               (row) => ({
                 name: row.name as string,
@@ -198,15 +192,13 @@ function sqliteRepository(db: DatabaseSync): BookmarkRepository {
             ),
           ),
         create: (table) =>
-          settle(() => {
-            transaction(() => {
-              for (const statement of createStatements(table)) db.exec(statement);
-            });
+          transaction(() => {
+            for (const statement of createStatements(table)) db.exec(statement);
           }),
       }),
 
     list: () =>
-      settle(() =>
+      Promise.resolve(
         all(
           `SELECT b."key", b."name", COUNT(i."id") AS "item_count"
            FROM "bookmarks" b LEFT JOIN "bookmark_items" i ON i."bookmark_id" = b."id"
@@ -218,106 +210,95 @@ function sqliteRepository(db: DatabaseSync): BookmarkRepository {
         })),
       ),
 
-    find: (key) =>
-      settle((): Bookmark | undefined => {
-        const row = db
-          .prepare('SELECT "id", "name", "created_at", "updated_at" FROM "bookmarks" WHERE "key" = ?')
-          .get(key);
-        if (row === undefined) return undefined;
-        const items = all(
-          `SELECT "symbol", "quantity", "currency", "average_cost", "created_at", "updated_at"
-           FROM "bookmark_items" WHERE "bookmark_id" = ? ORDER BY "id"`,
-          row.id as number,
-        );
-        return {
-          key,
-          name: row.name as string,
-          createdAt: row.created_at as string,
-          updatedAt: row.updated_at as string,
-          items: items.map(toItem),
-        };
-      }),
+    find: (key) => {
+      const row = db
+        .prepare('SELECT "id", "name", "created_at", "updated_at" FROM "bookmarks" WHERE "key" = ?')
+        .get(key);
+      if (row === undefined) return Promise.resolve(undefined);
+      const items = all(
+        `SELECT "symbol", "quantity", "currency", "average_cost", "created_at", "updated_at"
+         FROM "bookmark_items" WHERE "bookmark_id" = ? ORDER BY "id"`,
+        row.id as number,
+      );
+      return Promise.resolve({
+        key,
+        name: row.name as string,
+        createdAt: row.created_at as string,
+        updatedAt: row.updated_at as string,
+        items: items.map(toItem),
+      });
+    },
 
     create: (key, name, symbols) =>
-      settle(() => {
-        transaction(() => {
-          if (findId(key) !== undefined) throw bookmarkExists(key);
-          const at = now();
-          const { lastInsertRowid } = run(
-            'INSERT INTO "bookmarks" ("key", "name", "created_at", "updated_at") VALUES (?, ?, ?, ?)',
-            key,
-            name,
-            at,
-            at,
-          );
-          insertItems(Number(lastInsertRowid), symbols, {}, at);
-        });
+      transaction(() => {
+        if (findId(key) !== undefined) throw bookmarkExists(key);
+        const at = now();
+        const { lastInsertRowid } = run(
+          'INSERT INTO "bookmarks" ("key", "name", "created_at", "updated_at") VALUES (?, ?, ?, ?)',
+          key,
+          name,
+          at,
+          at,
+        );
+        insertItems(Number(lastInsertRowid), symbols, {}, at);
       }),
 
     update: (key, changes) =>
-      settle(() => {
-        transaction(() => {
-          const id = requireId(key);
-          const at = now();
-          if (changes.name !== undefined) {
-            run('UPDATE "bookmarks" SET "name" = ? WHERE "id" = ?', changes.name, id);
-          }
-          if (changes.symbols !== undefined) {
-            const next = changes.symbols;
-            const current = all('SELECT "symbol" FROM "bookmark_items" WHERE "bookmark_id" = ?', id).map(
-              (row) => row.symbol as string,
-            );
-            deleteItems(id, current.filter((symbol) => !next.includes(symbol)));
-            insertItems(id, next.filter((symbol) => !current.includes(symbol)), {}, at);
-          }
-          touch(id, at);
-        });
+      transaction(() => {
+        const id = requireId(key);
+        const at = now();
+        if (changes.name !== undefined) {
+          run('UPDATE "bookmarks" SET "name" = ? WHERE "id" = ?', changes.name, id);
+        }
+        if (changes.symbols !== undefined) {
+          const next = changes.symbols;
+          const current = all('SELECT "symbol" FROM "bookmark_items" WHERE "bookmark_id" = ?', id).map(
+            (row) => row.symbol as string,
+          );
+          deleteItems(id, current.filter((symbol) => !next.includes(symbol)));
+          insertItems(id, next.filter((symbol) => !current.includes(symbol)), {}, at);
+        }
+        touch(id, at);
       }),
 
     destroy: (key) =>
-      settle(() => {
+      transaction(() => {
         run('DELETE FROM "bookmarks" WHERE "id" = ?', requireId(key));
       }),
 
     attachItems: (key, symbols, fields) =>
-      settle(() => {
-        transaction(() => {
-          const id = requireId(key);
-          const at = now();
-          insertItems(id, symbols, fields, at);
-          touch(id, at);
-        });
+      transaction(() => {
+        const id = requireId(key);
+        const at = now();
+        insertItems(id, symbols, fields, at);
+        touch(id, at);
       }),
 
     updateItems: (key, symbols, fields) =>
-      settle(() => {
+      transaction(() => {
         const columns = itemFieldColumns(fields);
-        transaction(() => {
-          const id = requireId(key);
-          const at = now();
-          const statement = db.prepare(
-            `UPDATE "bookmark_items" SET ${columns.map(([column]) => `${q(column)} = ?, `).join('')}"updated_at" = ?
-             WHERE "bookmark_id" = ? AND "symbol" = ?`,
-          );
-          for (const symbol of symbols) {
-            statement.run(...columns.map(([, value]) => value), at, id, symbol);
-          }
-          touch(id, at);
-        });
+        const id = requireId(key);
+        const at = now();
+        const statement = db.prepare(
+          `UPDATE "bookmark_items" SET ${columns.map(([column]) => `${q(column)} = ?, `).join('')}"updated_at" = ?
+           WHERE "bookmark_id" = ? AND "symbol" = ?`,
+        );
+        for (const symbol of symbols) {
+          statement.run(...columns.map(([, value]) => value), at, id, symbol);
+        }
+        touch(id, at);
       }),
 
     detachItems: (key, symbols) =>
-      settle(() => {
-        transaction(() => {
-          const id = requireId(key);
-          deleteItems(id, symbols);
-          touch(id, now());
-        });
+      transaction(() => {
+        const id = requireId(key);
+        deleteItems(id, symbols);
+        touch(id, now());
       }),
 
-    close: () =>
-      settle(() => {
-        db.close();
-      }),
+    close: () => {
+      db.close();
+      return Promise.resolve();
+    },
   };
 }

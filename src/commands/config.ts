@@ -1,7 +1,7 @@
 import { input, password, select } from '@inquirer/prompts';
 import { resolve } from 'node:path';
 import { Argument, Command, InvalidArgumentError } from 'commander';
-import { openBookmarkRepository } from '../bookmark/repository.js';
+import { withBookmarkRepository } from '../bookmark/repository.js';
 import {
   ENV_KEYS,
   loadEnvFile,
@@ -39,8 +39,7 @@ export interface ConfigDeps {
 }
 
 export async function checkDatabase(config: DatabaseConfig): Promise<void> {
-  const repository = await openBookmarkRepository(config);
-  await repository.close();
+  await withBookmarkRepository(config, () => Promise.resolve());
 }
 
 const defaultDeps: ConfigDeps = {
@@ -212,13 +211,7 @@ export function createConfigCommand(deps: ConfigDeps = defaultDeps): Command {
     )
     .action(async () => {
       const target = loadDatabaseConfig(deps.cwd());
-      const repository = await openBookmarkRepository(target);
-      let reports;
-      try {
-        reports = await repository.generateSchema();
-      } finally {
-        await repository.close();
-      }
+      const reports = await withBookmarkRepository(target, (repository) => repository.generateSchema());
       console.log(`Database: ${describeDatabase(target)}`);
       for (const { table, created, mismatches } of reports) {
         if (created) {

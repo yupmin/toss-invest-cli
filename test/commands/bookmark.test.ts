@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CommanderError } from 'commander';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { openBookmarkRepository } from '../../src/bookmark/repository.js';
+import { openBookmarkRepository, withBookmarkRepository } from '../../src/bookmark/repository.js';
 import { createBookmarkCommand } from '../../src/commands/bookmark.js';
 import type { DatabaseConfig } from '../../src/database/config.js';
 import { fakeHttp, json } from '../support/fake-http.js';
@@ -14,12 +14,7 @@ let database: DatabaseConfig;
 let hasCredentials: boolean;
 
 async function generate(): Promise<void> {
-  const repository = await openBookmarkRepository(database);
-  try {
-    await repository.generateSchema();
-  } finally {
-    await repository.close();
-  }
+  await withBookmarkRepository(database, (repository) => repository.generateSchema());
 }
 
 beforeEach(async () => {

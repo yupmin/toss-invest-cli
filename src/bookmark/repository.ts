@@ -83,12 +83,51 @@ const ITEM_FIELD_COLUMNS = {
   averageCost: 'average_cost',
 } as const satisfies Record<keyof Required<ItemFields>, string>;
 
+const ITEM_FIELDS = Object.keys(ITEM_FIELD_COLUMNS) as (keyof ItemFields)[];
+
+/** The columns of an item INSERT, for the values `[bookmark id, symbol, ...itemFieldValues, now, now]`. */
+export const ITEM_INSERT_COLUMNS = [
+  'bookmark_id',
+  'symbol',
+  ...ITEM_FIELDS.map((field) => ITEM_FIELD_COLUMNS[field]),
+  'created_at',
+  'updated_at',
+];
+
 /** `[column, value]` for each field that is set. */
 export function itemFieldColumns(fields: ItemFields): [string, number | string][] {
-  return (Object.keys(ITEM_FIELD_COLUMNS) as (keyof ItemFields)[]).flatMap((field) => {
+  return ITEM_FIELDS.flatMap((field) => {
     const value = fields[field];
     return value === undefined ? [] : [[ITEM_FIELD_COLUMNS[field], value]];
   });
+}
+
+/** The value of every item field in `ITEM_INSERT_COLUMNS` order, null when it is not set. */
+export function itemFieldValues(fields: ItemFields): (number | string | null)[] {
+  return ITEM_FIELDS.map((field) => fields[field] ?? null);
+}
+
+/** The symbols `next` adds to `current` and the ones it drops, each in its list's order. */
+export function diffSymbols(
+  current: readonly string[],
+  next: readonly string[],
+): { added: string[]; removed: string[] } {
+  return {
+    added: next.filter((symbol) => !current.includes(symbol)),
+    removed: current.filter((symbol) => !next.includes(symbol)),
+  };
+}
+
+/** An item from a `bookmark_items` row; `toIso` reads the driver's timestamp value. */
+export function toItem(row: Record<string, unknown>, toIso: (value: unknown) => string): BookmarkItem {
+  return {
+    symbol: row.symbol as string,
+    quantity: row.quantity as number | null,
+    currency: row.currency as Currency | null,
+    averageCost: row.average_cost as number | null,
+    createdAt: toIso(row.created_at),
+    updatedAt: toIso(row.updated_at),
+  };
 }
 
 /** Every method of `repository`, with the driver's missing-table error turned into `TABLES_MISSING`. */

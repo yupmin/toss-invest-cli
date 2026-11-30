@@ -19,6 +19,9 @@ export interface TableSpec {
 export const CURRENCIES = ['USD', 'KRW'] as const;
 export type Currency = (typeof CURRENCIES)[number];
 
+/** `'USD', 'KRW'`, for a CHECK or an ENUM. */
+export const CURRENCY_LITERALS = CURRENCIES.map((currency) => `'${currency}'`).join(', ');
+
 export const KEY_MAX_LENGTH = 64;
 export const NAME_MAX_LENGTH = 255;
 const SYMBOL_MAX_LENGTH = 32;
@@ -75,6 +78,14 @@ export interface ColumnTypes {
 
 export function nullability(nullable: boolean): string {
   return nullable ? 'NULL' : 'NOT NULL';
+}
+
+/** The `FOREIGN KEY` clause of a reference, with identifiers quoted by `q`. */
+export function foreignKey(
+  { column, table }: TableSpec['references'][number],
+  q: (identifier: string) => string,
+): string {
+  return `FOREIGN KEY (${q(column)}) REFERENCES ${q(table)} (${q('id')}) ON DELETE CASCADE`;
 }
 
 /** Every difference between `actual` and `table`, one message each. */

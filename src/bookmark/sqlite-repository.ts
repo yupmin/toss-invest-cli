@@ -1,9 +1,10 @@
 import { chmodSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import type { DatabaseSync, SQLInputValue, SQLOutputValue } from 'node:sqlite';
+import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import type { SqliteConfig } from '../database/config.js';
 import {
-  CURRENCIES,
+  CURRENCY_LITERALS,
+  foreignKey,
   generateSchema,
   nullability,
   type ColumnSpec,
@@ -13,14 +14,14 @@ import {
 import {
   bookmarkExists,
   bookmarkMissing,
+  diffSymbols,
+  ITEM_INSERT_COLUMNS,
   itemFieldColumns,
-  type BookmarkItem,
+  itemFieldValues,
+  toItem,
   type BookmarkRepository,
-  type Currency,
   type ItemFields,
 } from './repository.js';
-
-type Row = Record<string, SQLOutputValue>;
 
 /** SQLite type, and the column constraint that goes after `NOT NULL`, by column kind. */
 const TYPES: Record<ColumnSpec['kind'], { type: string; constraint?: (column: string) => string }> = {
@@ -30,7 +31,7 @@ const TYPES: Record<ColumnSpec['kind'], { type: string; constraint?: (column: st
   float: { type: 'REAL' },
   currency: {
     type: 'TEXT',
-    constraint: (column) => `CHECK (${column} IN (${CURRENCIES.map((c) => `'${c}'`).join(', ')}))`,
+    constraint: (column) => `CHECK (${column} IN (${CURRENCY_LITERALS}))`,
   },
   timestamp: { type: 'TEXT' },
 };
@@ -60,10 +61,7 @@ function createStatements(table: TableSpec): string[] {
     return parts.join(' ');
   });
   const unique = table.unique.map((names) => `UNIQUE (${names.map(q).join(', ')})`);
-  const references = table.references.map(
-    ({ column, table: target }) =>
-      `FOREIGN KEY (${q(column)}) REFERENCES ${q(target)} ("id") ON DELETE CASCADE`,
-  );
+  const references = table.references.map((reference) => foreignKey(reference, q));
   return [
     `CREATE TABLE ${q(table.name)} (\n  ${[...columns, ...unique, ...references].join(',\n  ')}\n)`,
     ...table.indexes.map(
@@ -72,16 +70,8 @@ function createStatements(table: TableSpec): string[] {
   ];
 }
 
-function toItem(row: Row): BookmarkItem {
-  return {
-    symbol: row.symbol as string,
-    quantity: row.quantity as number | null,
-    currency: row.currency as Currency | null,
-    averageCost: row.average_cost as number | null,
-    createdAt: row.created_at as string,
-    updatedAt: row.updated_at as string,
-  };
-}
+/** Timestamps are stored as ISO 8601 text. */
+const toIso = (value: unknown) => value as string;
 
 export function isMissingTable(error: unknown): boolean {
   return error instanceof Error && error.message.startsWith('no such table:');
@@ -150,21 +140,11 @@ function sqliteRepository(db: DatabaseSync): BookmarkRepository {
 
   function insertItems(id: number, symbols: readonly string[], fields: ItemFields, at: string) {
     const statement = db.prepare(
-      `INSERT INTO "bookmark_items"
-         ("bookmark_id", "symbol", "quantity", "currency", "average_cost", "created_at", "updated_at")
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO "bookmark_items" (${ITEM_INSERT_COLUMNS.map(q).join(', ')})
+       VALUES (${ITEM_INSERT_COLUMNS.map(() => '?').join(', ')})`,
     );
-    for (const symbol of symbols) {
-      statement.run(
-        id,
-        symbol,
-        fields.quantity ?? null,
-        fields.currency ?? null,
-        fields.averageCost ?? null,
-        at,
-        at,
-      );
-    }
+    const values = itemFieldValues(fields);
+    for (const symbol of symbols) statement.run(id, symbol, ...values, at, at);
   }
 
   function deleteItems(id: number, symbols: readonly string[]) {
@@ -223,9 +203,9 @@ function sqliteRepository(db: DatabaseSync): BookmarkRepository {
       return Promise.resolve({
         key,
         name: row.name as string,
-        createdAt: row.created_at as string,
-        updatedAt: row.updated_at as string,
-        items: items.map(toItem),
+        createdAt: toIso(row.created_at),
+        updatedAt: toIso(row.updated_at),
+        items: items.map((item) => toItem(item, toIso)),
       });
     },
 
@@ -251,12 +231,12 @@ function sqliteRepository(db: DatabaseSync): BookmarkRepository {
           run('UPDATE "bookmarks" SET "name" = ? WHERE "id" = ?', changes.name, id);
         }
         if (changes.symbols !== undefined) {
-          const next = changes.symbols;
           const current = all('SELECT "symbol" FROM "bookmark_items" WHERE "bookmark_id" = ?', id).map(
             (row) => row.symbol as string,
           );
-          deleteItems(id, current.filter((symbol) => !next.includes(symbol)));
-          insertItems(id, next.filter((symbol) => !current.includes(symbol)), {}, at);
+          const { added, removed } = diffSymbols(current, changes.symbols);
+          deleteItems(id, removed);
+          insertItems(id, added, {}, at);
         }
         touch(id, at);
       }),

@@ -1,7 +1,8 @@
 import type { Connection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { MysqlConfig } from '../database/config.js';
 import {
-  CURRENCIES,
+  CURRENCY_LITERALS,
+  foreignKey,
   generateSchema,
   nullability,
   type ColumnSpec,
@@ -11,10 +12,12 @@ import {
 import {
   bookmarkExists,
   bookmarkMissing,
+  diffSymbols,
+  ITEM_INSERT_COLUMNS,
   itemFieldColumns,
-  type BookmarkItem,
+  itemFieldValues,
+  toItem,
   type BookmarkRepository,
-  type Currency,
   type ItemFields,
 } from './repository.js';
 
@@ -35,7 +38,7 @@ const TYPES: Record<
   },
   float: { type: () => 'DOUBLE', family: ['double', 'float', 'decimal'] },
   currency: {
-    type: () => `ENUM(${CURRENCIES.map((c) => `'${c}'`).join(', ')})`,
+    type: () => `ENUM(${CURRENCY_LITERALS})`,
     family: ['enum', 'varchar', 'char'],
   },
   timestamp: { type: () => 'DATETIME(3)', family: ['datetime', 'timestamp'] },
@@ -60,26 +63,15 @@ function createStatement(table: TableSpec): string {
   const indexes = table.indexes.map(
     (index) => `INDEX ${q(index.name)} (${index.columns.map(q).join(', ')})`,
   );
-  const references = table.references.map(
-    ({ column, table: target }) =>
-      `FOREIGN KEY (${q(column)}) REFERENCES ${q(target)} (\`id\`) ON DELETE CASCADE`,
-  );
+  const references = table.references.map((reference) => foreignKey(reference, q));
   return (
     `CREATE TABLE ${q(table.name)} (\n  ${[...columns, ...unique, ...indexes, ...references].join(',\n  ')}\n)` +
     ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin'
   );
 }
 
-function toItem(row: RowDataPacket): BookmarkItem {
-  return {
-    symbol: row.symbol as string,
-    quantity: row.quantity as number | null,
-    currency: row.currency as Currency | null,
-    averageCost: row.average_cost as number | null,
-    createdAt: (row.created_at as Date).toISOString(),
-    updatedAt: (row.updated_at as Date).toISOString(),
-  };
-}
+/** The driver reads DATETIME as a Date. */
+const toIso = (value: unknown) => (value as Date).toISOString();
 
 export function isMissingTable(error: unknown): boolean {
   return (error as { code?: unknown }).code === 'ER_NO_SUCH_TABLE';
@@ -136,19 +128,18 @@ function mysqlRepository(connection: Connection): BookmarkRepository {
     return id;
   }
 
+  // mysql2 expands `VALUES ?` with an array of rows, and `IN (?)` with an array.
   async function insertItems(id: number, symbols: readonly string[], fields: ItemFields, at: Date) {
-    for (const symbol of symbols) {
-      await run(
-        'INSERT INTO `bookmark_items` (`bookmark_id`, `symbol`, `quantity`, `currency`, `average_cost`, `created_at`, `updated_at`) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        [id, symbol, fields.quantity ?? null, fields.currency ?? null, fields.averageCost ?? null, at, at],
-      );
-    }
+    if (symbols.length === 0) return;
+    const values = itemFieldValues(fields);
+    await run(`INSERT INTO \`bookmark_items\` (${ITEM_INSERT_COLUMNS.map(q).join(', ')}) VALUES ?`, [
+      symbols.map((symbol) => [id, symbol, ...values, at, at]),
+    ]);
   }
 
   async function deleteItems(id: number, symbols: readonly string[]) {
-    for (const symbol of symbols) {
-      await run('DELETE FROM `bookmark_items` WHERE `bookmark_id` = ? AND `symbol` = ?', [id, symbol]);
-    }
+    if (symbols.length === 0) return;
+    await run('DELETE FROM `bookmark_items` WHERE `bookmark_id` = ? AND `symbol` IN (?)', [id, symbols]);
   }
 
   async function touch(id: number, at: Date) {
@@ -203,9 +194,9 @@ function mysqlRepository(connection: Connection): BookmarkRepository {
       return {
         key,
         name: row.name as string,
-        createdAt: (row.created_at as Date).toISOString(),
-        updatedAt: (row.updated_at as Date).toISOString(),
-        items: items.map(toItem),
+        createdAt: toIso(row.created_at),
+        updatedAt: toIso(row.updated_at),
+        items: items.map((item) => toItem(item, toIso)),
       };
     },
 
@@ -228,12 +219,12 @@ function mysqlRepository(connection: Connection): BookmarkRepository {
           await run('UPDATE `bookmarks` SET `name` = ? WHERE `id` = ?', [changes.name, id]);
         }
         if (changes.symbols !== undefined) {
-          const next = changes.symbols;
           const current = (
             await rows('SELECT `symbol` FROM `bookmark_items` WHERE `bookmark_id` = ?', [id])
           ).map((row) => row.symbol as string);
-          await deleteItems(id, current.filter((symbol) => !next.includes(symbol)));
-          await insertItems(id, next.filter((symbol) => !current.includes(symbol)), {}, at);
+          const { added, removed } = diffSymbols(current, changes.symbols);
+          await deleteItems(id, removed);
+          await insertItems(id, added, {}, at);
         }
         await touch(id, at);
       }),
@@ -256,10 +247,10 @@ function mysqlRepository(connection: Connection): BookmarkRepository {
         const columns = itemFieldColumns(fields);
         const id = await requireId(key);
         const at = new Date();
-        for (const symbol of symbols) {
+        if (symbols.length > 0) {
           await run(
-            `UPDATE \`bookmark_items\` SET ${columns.map(([column]) => `${q(column)} = ?, `).join('')}\`updated_at\` = ? WHERE \`bookmark_id\` = ? AND \`symbol\` = ?`,
-            [...columns.map(([, value]) => value), at, id, symbol],
+            `UPDATE \`bookmark_items\` SET ${columns.map(([column]) => `${q(column)} = ?, `).join('')}\`updated_at\` = ? WHERE \`bookmark_id\` = ? AND \`symbol\` IN (?)`,
+            [...columns.map(([, value]) => value), at, id, symbols],
           );
         }
         await touch(id, at);

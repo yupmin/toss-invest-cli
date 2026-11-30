@@ -64,7 +64,7 @@ ADR 0007 kept each bookmark as a JSON file in `.state-dir`. Users now want to re
     - JSON, the default without a terminal, prints `key`, `name`, `created-at`, `updated-at` and `items`, where each item is `{symbol, quantity, currency, average-cost}`. Any `--json-path` reads from this object.
     - A table prints `Name: <name>` and then the items.
     - CSV prints only the items.
-  - `attach-item <key> <symbols>` takes `--quantity`, `--average-cost` (each a finite number, 0 or more) and `--currency` (`USD` or `KRW`, in any case). Each option applies to every code it adds.
+  - `attach-item <key> <symbols>` takes `--quantity`, `--average-cost` (each a plain decimal such as `10` or `1.5`, no sign or exponent) and `--currency` (`USD` or `KRW`, in any case). Each option applies to every code it adds.
   - `update-item <key> <symbols>` sets those fields on codes that are already in the bookmark. It needs at least one option. When any code is not in the bookmark, it exits 1 with `Not in bookmark <key>: <symbols>. Bookmark <key> was not changed.`
   - `update --items` keeps the fields and the position of the codes that stay. It removes the dropped codes and appends the new ones. Items are listed in the order they were added.
   - `store --items` and `update --items` check codes with the stocks API only when the list is not empty, so `store <key>` and `update --items ""` work without credentials.

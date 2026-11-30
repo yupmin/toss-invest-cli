@@ -5,15 +5,16 @@ import {
   BOOKMARK_KEY,
   bookmarkExists,
   bookmarkMissing,
+  itemFieldColumns,
   openBookmarkRepository,
   type Bookmark,
   type BookmarkRepository,
-  type Currency,
   type ItemFields,
 } from '../bookmark/repository.js';
 import { loadDatabaseConfig } from '../database/config.js';
 import { CURRENCIES, KEY_MAX_LENGTH, NAME_MAX_LENGTH } from '../database/schema.js';
 import { addOutputOptions, defaultFormat, formatResult, type OutputOptions } from '../output/format.js';
+import { enumParser, parseDecimalNumber } from './options.js';
 
 export interface BookmarkDeps {
   isTTY: () => boolean;
@@ -79,34 +80,16 @@ function parseSymbols(value: string): string[] {
   return symbols;
 }
 
-function parseAmount(value: string): number {
-  const amount = Number(value);
-  if (value.trim() === '' || !Number.isFinite(amount) || amount < 0) {
-    throw new InvalidArgumentError('use a number of 0 or more.');
-  }
-  return amount;
-}
-
-function parseCurrency(value: string): Currency {
-  const currency = CURRENCIES.find((each) => each === value.trim().toUpperCase());
-  if (currency === undefined) throw new InvalidArgumentError(`use ${CURRENCIES.join(' or ')}.`);
-  return currency;
-}
-
-/** The item fields among the options, without the ones left out. */
-function itemFields(options: ItemFields): ItemFields {
-  const fields: ItemFields = {};
-  if (options.quantity !== undefined) fields.quantity = options.quantity;
-  if (options.currency !== undefined) fields.currency = options.currency;
-  if (options.averageCost !== undefined) fields.averageCost = options.averageCost;
-  return fields;
-}
-
+/** The options are exactly the item fields, so a command passes them on as they are. */
 function addItemFieldOptions(command: Command): Command {
   return command
-    .option('--quantity <number>', 'number of shares (0 or more, fractions allowed)', parseAmount)
-    .option('--average-cost <number>', 'average cost per share (0 or more)', parseAmount)
-    .option('--currency <currency>', `currency of the average cost: ${CURRENCIES.join(' or ')}`, parseCurrency);
+    .option('--quantity <number>', 'number of shares (0 or more, fractions allowed)', parseDecimalNumber)
+    .option('--average-cost <number>', 'average cost per share (0 or more)', parseDecimalNumber)
+    .option(
+      '--currency <currency>',
+      `currency of the average cost: ${CURRENCIES.join(' or ')}`,
+      enumParser(CURRENCIES),
+    );
 }
 
 function itemRows(bookmark: Bookmark) {
@@ -267,7 +250,7 @@ export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command
           toAdd.push(symbol);
         }
       }
-      if (toAdd.length > 0) await repository.attachItems(key, toAdd, itemFields(options));
+      if (toAdd.length > 0) await repository.attachItems(key, toAdd, options);
       return toAdd;
     });
     for (const symbol of added) console.log(`Added ${symbol} to bookmark ${key}`);
@@ -280,8 +263,7 @@ export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command
       .argument('<key>', KEY_HELP, parseKey)
       .argument('<symbols>', SYMBOLS_HELP, parseSymbols),
   ).action(async (key: string, symbols: string[], options: ItemFields) => {
-    const fields = itemFields(options);
-    if (Object.keys(fields).length === 0) {
+    if (itemFieldColumns(options).length === 0) {
       throw new InvalidArgumentError('give --quantity, --average-cost, --currency or several.');
     }
     await withRepository(async (repository) => {
@@ -293,7 +275,7 @@ export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command
           `Not in bookmark ${key}: ${absent.join(', ')}. Bookmark ${key} was not changed.`,
         );
       }
-      await repository.updateItems(key, symbols, fields);
+      await repository.updateItems(key, symbols, options);
     });
     for (const symbol of symbols) console.log(`Updated ${symbol} in bookmark ${key}`);
   });

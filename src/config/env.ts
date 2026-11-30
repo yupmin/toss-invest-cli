@@ -11,6 +11,12 @@ export const ENV_KEYS = {
   defaultAccount: `${ENV_PREFIX}DEFAULT_ACCOUNT`,
   timeZone: `${ENV_PREFIX}TIMEZONE`,
   readOnly: `${ENV_PREFIX}READ_ONLY`,
+  database: `${ENV_PREFIX}DATABASE`,
+  sqlitePath: `${ENV_PREFIX}SQLITE_PATH`,
+  mysqlHost: `${ENV_PREFIX}MYSQL_HOST`,
+  mysqlUsername: `${ENV_PREFIX}MYSQL_USERNAME`,
+  mysqlPassword: `${ENV_PREFIX}MYSQL_PASSWORD`,
+  mysqlDatabase: `${ENV_PREFIX}MYSQL_DATABASE`,
 } as const;
 
 type Check = (value: string) => true | string;

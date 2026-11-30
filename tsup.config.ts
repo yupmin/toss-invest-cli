@@ -9,4 +9,6 @@ export default defineConfig({
   clean: true,
   sourcemap: true,
   dts: false,
+  // `node:sqlite` exists only with the prefix; tsup strips it by default.
+  removeNodeProtocol: false,
 });

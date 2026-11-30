@@ -10,6 +10,8 @@ import { fakeHttp, json } from '../support/fake-http.js';
 
 let dir: string;
 let database: DatabaseConfig;
+/** False makes the API context throw, as it does when .env has no credentials. */
+let hasCredentials: boolean;
 
 async function generate(): Promise<void> {
   const repository = await openBookmarkRepository(database);
@@ -26,6 +28,7 @@ beforeEach(async () => {
   await mkdir(join(dir, '.state-dir'));
   database = { kind: 'sqlite', path: join(dir, 'bookmarks.sqlite') };
   stockLookups = [];
+  hasCredentials = true;
   await generate();
 });
 
@@ -58,12 +61,15 @@ async function run(args: string[], isTTY = false) {
   const warn = vi.spyOn(console, 'warn').mockClear().mockImplementation(() => undefined);
   const command = createBookmarkCommand({
     isTTY: () => isTTY,
-    context: () => ({
-      credentials: { clientId: 'client-1', clientSecret: 's3cr3t' },
-      stateDir: join(dir, '.state-dir'),
-      now: () => new Date('2026-11-29T00:00:00.000Z'),
-      http: http.deps,
-    }),
+    context: () => {
+      if (!hasCredentials) throw new Error('Missing credentials');
+      return {
+        credentials: { clientId: 'client-1', clientSecret: 's3cr3t' },
+        stateDir: join(dir, '.state-dir'),
+        now: () => new Date('2026-11-29T00:00:00.000Z'),
+        http: http.deps,
+      };
+    },
     openRepository: () => openBookmarkRepository(database),
   });
   for (const each of [command, ...command.commands]) {
@@ -117,6 +123,16 @@ describe('bookmark store and destroy', () => {
     expect(stockLookups).toEqual(['AAPL,005930']);
     expect(stored.out).toEqual(['Created bookmark tech (Tech)', 'Bookmark tech items: [AAPL, 005930]']);
     expect(await content('tech')).toEqual({ name: 'Tech', items: ['AAPL', '005930'] });
+  });
+
+  it('needs no credentials when there are no codes to check', async () => {
+    hasCredentials = false;
+
+    await run(['store', 'tech', '--name', 'Tech']);
+    await run(['update', 'tech', '--items', '']);
+
+    expect(await content('tech')).toEqual({ name: 'Tech', items: [] });
+    await expect(run(['store', 'other', '--items', 'AAPL'])).rejects.toThrow('Missing credentials');
   });
 
   it('store --items fails and creates nothing when a code is not a stock code', async () => {

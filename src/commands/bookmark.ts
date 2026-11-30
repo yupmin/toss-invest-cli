@@ -43,11 +43,12 @@ async function lookUpSymbols(symbols: string[], ctx: ApiContext): Promise<Set<st
   return found;
 }
 
-/** The codes the stocks API does not know, in the order given. */
-async function unknownSymbols(symbols: string[], ctx: ApiContext): Promise<string[]> {
+/** The codes the stocks API does not know, in the order given. Needs credentials only for a non-empty list. */
+async function unknownSymbols(symbols: string[], context: () => ApiContext): Promise<string[]> {
+  if (symbols.length === 0) return [];
   const found = await lookUpSymbols(
     symbols.filter((symbol) => BOOKMARK_ITEM.test(symbol)),
-    ctx,
+    context(),
   );
   return symbols.filter((symbol) => !found.has(symbol));
 }
@@ -158,7 +159,7 @@ export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command
       const symbols = options.items ?? [];
       await withRepository(async (repository) => {
         if ((await repository.find(key)) !== undefined) throw bookmarkExists(key);
-        const unknown = await unknownSymbols(symbols, deps.context());
+        const unknown = await unknownSymbols(symbols, deps.context);
         if (unknown.length > 0) {
           throw new Error(`Not stock codes: ${unknown.join(', ')}. Bookmark ${key} was not created.`);
         }
@@ -186,7 +187,7 @@ export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command
       await withRepository(async (repository) => {
         await requireBookmark(repository, key);
         if (items !== undefined) {
-          const unknown = await unknownSymbols(items, deps.context());
+          const unknown = await unknownSymbols(items, deps.context);
           if (unknown.length > 0) {
             throw new Error(`Not stock codes: ${unknown.join(', ')}. Bookmark ${key} was not changed.`);
           }
@@ -254,7 +255,7 @@ export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command
   ).action(async (key: string, symbols: string[], options: ItemFields) => {
     const added = await withRepository(async (repository) => {
       const current = await requireBookmark(repository, key);
-      const unknown = new Set(await unknownSymbols(symbols, deps.context()));
+      const unknown = new Set(await unknownSymbols(symbols, deps.context));
       const present = new Set(current.items.map((item) => item.symbol));
       const toAdd: string[] = [];
       for (const symbol of symbols) {

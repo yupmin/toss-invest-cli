@@ -39,7 +39,9 @@ export function measure(rule: AlertRule, view: MarketView): Measurement | undefi
     case 'PERCENT_CHANGE': {
       const windowMs = (rule.windowSeconds ?? 0) * 1000;
       const reference = view.priceAtOrBefore(timestamp - windowMs);
-      if (reference === undefined || reference.timestamp < timestamp - 2 * windowMs) return undefined;
+      if (reference === undefined || reference.timestamp < timestamp - 2 * windowMs) {
+        return undefined;
+      }
       return percent(reference.price);
     }
     case 'DAILY_CHANGE':
@@ -89,13 +91,21 @@ export function step(
   now: number,
 ): { outcome: Outcome; state: RuleState } {
   const met = isMet(rule, value);
-  if (!state.primed) return { outcome: 'prime', state: { ...state, primed: true, conditionMet: met } };
-  if (met === state.conditionMet) return { outcome: 'hold', state };
-  if (!met) return { outcome: 'clear', state: { ...state, conditionMet: false } };
+  if (!state.primed) {
+    return { outcome: 'prime', state: { ...state, primed: true, conditionMet: met } };
+  }
+  if (met === state.conditionMet) {
+    return { outcome: 'hold', state };
+  }
+  if (!met) {
+    return { outcome: 'clear', state: { ...state, conditionMet: false } };
+  }
 
   const cooling =
     state.lastTriggeredAt !== undefined && now - state.lastTriggeredAt < rule.cooldownSeconds * 1000;
-  if (cooling) return { outcome: 'suppress', state: { ...state, conditionMet: true } };
+  if (cooling) {
+    return { outcome: 'suppress', state: { ...state, conditionMet: true } };
+  }
   return {
     outcome: 'fire',
     state: { ...state, conditionMet: true, lastTriggeredAt: now, triggerCount: state.triggerCount + 1 },

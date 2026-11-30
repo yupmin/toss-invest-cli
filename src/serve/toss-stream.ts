@@ -59,9 +59,13 @@ function declaration(symbols: { market: Market; symbol: string }[]): string {
 function parseTrade(frame: Record<string, unknown>): PriceEvent | undefined {
   const match = typeof frame.topic === 'string' ? /^trade:(us|kr):(.+)$/.exec(frame.topic) : null;
   const data = frame.data;
-  if (match === null || typeof data !== 'object' || data === null) return undefined;
+  if (match === null || typeof data !== 'object' || data === null) {
+    return undefined;
+  }
   const { price, volume, timestamp, currency } = data as Record<string, unknown>;
-  if (typeof price !== 'string' || typeof timestamp !== 'string') return undefined;
+  if (typeof price !== 'string' || typeof timestamp !== 'string') {
+    return undefined;
+  }
   const volumeNumber = typeof volume === 'string' ? Number(volume) : undefined;
   return {
     market: match[1] === 'us' ? 'US' : 'KR',
@@ -114,7 +118,9 @@ export class TossTradeStream {
    * list keeps the last declaration: the monitor drops trades it no longer tracks.
    */
   setSymbols(symbols: { market: Market; symbol: string }[]): void {
-    if (symbols.length === 0) return;
+    if (symbols.length === 0) {
+      return;
+    }
     this.symbols = symbols;
     this.live?.send(declaration(symbols));
   }
@@ -127,7 +133,9 @@ export class TossTradeStream {
   }
 
   private async connect(): Promise<void> {
-    if (this.stopped) return;
+    if (this.stopped) {
+      return;
+    }
     this.status = 'connecting';
     let token: StreamToken;
     try {
@@ -142,7 +150,9 @@ export class TossTradeStream {
   }
 
   private open(token: StreamToken): void {
-    if (this.stopped) return;
+    if (this.stopped) {
+      return;
+    }
     let opened = false;
     const socket = this.deps.openSocket(WS_URL, token.accessToken);
     this.socket = socket;
@@ -166,7 +176,9 @@ export class TossTradeStream {
     socket.onclose = () => {
       // A handshake rejected with 401 looks like any failed connect. A token
       // older than a minute may have been revoked, so the next attempt issues one.
-      if (!opened && this.deps.now() - token.issuedAt > 60_000) this.forceNewToken = true;
+      if (!opened && this.deps.now() - token.issuedAt > 60_000) {
+        this.forceNewToken = true;
+      }
       this.closed(socket);
     };
   }
@@ -185,7 +197,9 @@ export class TossTradeStream {
     let frame: Record<string, unknown>;
     try {
       const parsed: unknown = JSON.parse(String(data));
-      if (typeof parsed !== 'object' || parsed === null) return;
+      if (typeof parsed !== 'object' || parsed === null) {
+        return;
+      }
       frame = parsed as Record<string, unknown>;
     } catch {
       this.deps.log.warn('non-JSON frame dropped');
@@ -195,8 +209,12 @@ export class TossTradeStream {
     switch (frame.type) {
       case 'message': {
         const trade = parseTrade(frame);
-        if (trade === undefined) this.deps.log.warn('unexpected message frame', { topic: frame.topic });
-        else this.handlers.onTrade(trade);
+        if (trade === undefined) {
+          this.deps.log.warn('unexpected message frame', { topic: frame.topic });
+        }
+        else {
+          this.handlers.onTrade(trade);
+        }
         return;
       }
       case 'subscriptions': {
@@ -204,7 +222,9 @@ export class TossTradeStream {
         const fresh = this.status !== 'subscribed';
         this.status = 'subscribed';
         const rejected = Array.isArray(frame.rejected) ? frame.rejected : [];
-        if (rejected.length > 0) this.deps.log.error('subscriptions rejected', { rejected });
+        if (rejected.length > 0) {
+          this.deps.log.error('subscriptions rejected', { rejected });
+        }
         this.deps.log.info('subscribed', { subscribed: frame.subscribed });
         this.handlers.onSubscribed(fresh);
         return;
@@ -238,12 +258,16 @@ export class TossTradeStream {
 
   /** Detaches and closes the current socket. The old connection always closes before a new one opens. */
   private teardown(): void {
-    for (const timer of this.timers) clearTimeout(timer);
+    for (const timer of this.timers) {
+      clearTimeout(timer);
+    }
     this.timers = [];
     const socket = this.socket;
     this.socket = undefined;
     this.live = undefined;
-    if (socket === undefined) return;
+    if (socket === undefined) {
+      return;
+    }
     socket.onopen = null;
     socket.onmessage = null;
     socket.onclose = null;
@@ -256,16 +280,22 @@ export class TossTradeStream {
   }
 
   private closed(socket: SocketLike): void {
-    if (socket !== this.socket) return;
+    if (socket !== this.socket) {
+      return;
+    }
     this.teardown();
-    if (this.stopped) return;
+    if (this.stopped) {
+      return;
+    }
     this.deps.log.warn('websocket disconnected');
     this.scheduleReconnect();
   }
 
   private scheduleReconnect(): void {
     // A token request can fail after stop().
-    if (this.stopped) return;
+    if (this.stopped) {
+      return;
+    }
     this.status = 'connecting';
     const wait = this.immediate
       ? 0

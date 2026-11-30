@@ -1,4 +1,4 @@
-# 0008. Run price alerts from the Toss WebSocket with `alert serve`
+# 0009. Run price alerts from the Toss WebSocket with `alert serve`
 
 - Status: Accepted
 - Date: 2026-11-29

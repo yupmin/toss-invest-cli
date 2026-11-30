@@ -2,7 +2,7 @@
 
 토스증권 실시간 체결을 구독해 감시 종목의 목표가 돌파와 급등락을 찾고, Grok Bot Routine webhook으로 알리는 개인용 알림 서버다. `toss-invest-cli alert` 명령 그룹으로 실행한다. 자동 주문은 하지 않는다.
 
-설계 결정은 [ADR 0008](docs/adr/0008-market-alert-server.md)에 있다. 테이블 정의의 원본은 [src/serve/store.ts](src/serve/store.ts)의 `TABLES`다.
+설계 결정은 [ADR 0009](docs/adr/0009-market-alert-server.md)에 있다. 테이블 정의의 원본은 [src/serve/store.ts](src/serve/store.ts)의 `TABLES`다.
 
 - 상태: 구현 완료. 실계정에서 WebSocket 구독과 실행 중 재구독을 확인했다.
 - 미검증: 장중 실제 알림 발생과 Grok Bot 실전송.
@@ -377,4 +377,4 @@ test/serve/, test/commands/alert.test.ts
 - [토스증권 개발자 문서](https://developers.tossinvest.com/docs)
 - [Grok Bot 공식 문서](https://docs.x.ai/grok-bot/skills-routines-and-automations)
 - [SQLite WAL](https://www.sqlite.org/wal.html)
-- [ADR 0008](docs/adr/0008-market-alert-server.md)
+- [ADR 0009](docs/adr/0009-market-alert-server.md)

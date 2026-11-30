@@ -21,7 +21,9 @@ function toNumber(value: string | undefined): number | undefined {
  */
 export function referenceFromCandles(candles: Candle[], market: Market, day: string): DailyReference {
   const [latest, before] = candles;
-  if (latest === undefined) return { day, previousClose: undefined, dayHigh: undefined };
+  if (latest === undefined) {
+    return { day, previousClose: undefined, dayHigh: undefined };
+  }
   if (tradingDay(market, Date.parse(latest.timestamp)) === day) {
     return { day, previousClose: toNumber(before?.closePrice), dayHigh: toNumber(latest.highPrice) };
   }

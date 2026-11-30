@@ -46,31 +46,43 @@ interface StockInfo {
 
 function parseSymbol(value: string): string {
   const symbol = value.trim().toUpperCase();
-  if (!/^[A-Z0-9.]+$/.test(symbol)) throw new InvalidArgumentError('use only letters, digits and dots.');
+  if (!/^[A-Z0-9.]+$/.test(symbol)) {
+    throw new InvalidArgumentError('use only letters, digits and dots.');
+  }
   return symbol;
 }
 
 function parseName(value: string): string {
   const name = value.trim();
-  if (name === '') throw new InvalidArgumentError('must not be empty.');
+  if (name === '') {
+    throw new InvalidArgumentError('must not be empty.');
+  }
   return name;
 }
 
 function parseFlag(value: string): boolean {
-  if (value === '1') return true;
-  if (value === '0') return false;
+  if (value === '1') {
+    return true;
+  }
+  if (value === '0') {
+    return false;
+  }
   throw new InvalidArgumentError('must be 0 or 1.');
 }
 
 function parseNumber(value: string): number {
   const number = Number(value);
-  if (value.trim() === '' || !Number.isFinite(number)) throw new InvalidArgumentError('must be a number.');
+  if (value.trim() === '' || !Number.isFinite(number)) {
+    throw new InvalidArgumentError('must be a number.');
+  }
   return number;
 }
 
 function parseWhole(value: string): number {
   const number = parseNumber(value);
-  if (!Number.isInteger(number) || number < 0) throw new InvalidArgumentError('must be a whole number of 0 or more.');
+  if (!Number.isInteger(number) || number < 0) {
+    throw new InvalidArgumentError('must be a whole number of 0 or more.');
+  }
   return number;
 }
 
@@ -94,7 +106,9 @@ export function createAlertCommand(deps: AlertDeps = defaultDeps): Command {
 
   const symbolIn = (store: AlertStore, symbol: string): SymbolRow => {
     const row = store.findSymbol(symbol);
-    if (row === undefined) throw new Error(`${symbol} is not added. Add it with alert add-symbol ${symbol}.`);
+    if (row === undefined) {
+      throw new Error(`${symbol} is not added. Add it with alert add-symbol ${symbol}.`);
+    }
     return row;
   };
 
@@ -119,10 +133,16 @@ export function createAlertCommand(deps: AlertDeps = defaultDeps): Command {
         deps.context(),
       );
       const stock = response.result.find((item) => item.symbol.toUpperCase() === symbol);
-      if (stock === undefined) throw new Error(`${symbol} is not a Toss stock code.`);
+      if (stock === undefined) {
+        throw new Error(`${symbol} is not a Toss stock code.`);
+      }
       const market = marketOf(stock.market);
-      if (market === undefined) throw new Error(`${symbol} trades on ${stock.market}, which serve cannot watch.`);
-      if (stock.status === 'DELISTED') throw new Error(`${symbol} is delisted.`);
+      if (market === undefined) {
+        throw new Error(`${symbol} trades on ${stock.market}, which serve cannot watch.`);
+      }
+      if (stock.status === 'DELISTED') {
+        throw new Error(`${symbol} is delisted.`);
+      }
 
       const record = { symbol: stock.symbol, name: stock.name, market, currency: stock.currency, enabled: options.enabled };
       const result = withStore(options, (store) => {
@@ -190,7 +210,9 @@ export function createAlertCommand(deps: AlertDeps = defaultDeps): Command {
           cooldownSeconds: options.cooldownSeconds,
         };
         const problem = ruleProblem(input);
-        if (problem !== undefined) throw new Error(`Alert not added: ${problem}.`);
+        if (problem !== undefined) {
+          throw new Error(`Alert not added: ${problem}.`);
+        }
         const name = options.name ?? defaultRuleName(symbol, input);
         const id = withStore(options, (store) => store.addRule(symbolIn(store, symbol).id, name, input));
         console.log(`Added alert ${String(id)} to ${symbol}: ${name}`);
@@ -203,7 +225,9 @@ export function createAlertCommand(deps: AlertDeps = defaultDeps): Command {
     .requiredOption('--id <id>', 'alert ID from list-alert', parseWhole)
     .action((symbol: string, options: DbOption & { id: number }) => {
       const removed = withStore(options, (store) => store.removeRule(symbolIn(store, symbol).id, options.id));
-      if (!removed) throw new Error(`${symbol} has no alert ${String(options.id)}. See alert list-alert ${symbol}.`);
+      if (!removed) {
+        throw new Error(`${symbol} has no alert ${String(options.id)}. See alert list-alert ${symbol}.`);
+      }
       console.log(`Removed alert ${String(options.id)} from ${symbol}`);
     });
 
@@ -213,19 +237,29 @@ export function createAlertCommand(deps: AlertDeps = defaultDeps): Command {
     .option('--url <url>', 'webhook URL (https)')
     .option('--key <key>', 'webhook key, or the "Authorization: Bearer <key>" header Grok Bot shows')
     .action((options: { url?: string; key?: string }) => {
-      if (options.url === undefined && options.key === undefined) throw new InvalidArgumentError('give --url, --key or both.');
+      if (options.url === undefined && options.key === undefined) {
+        throw new InvalidArgumentError('give --url, --key or both.');
+      }
       const url = options.url?.trim();
       const urlProblem = url === undefined ? undefined : webhookUrlProblem(url);
-      if (urlProblem !== undefined) throw new Error(urlProblem);
+      if (urlProblem !== undefined) {
+        throw new Error(urlProblem);
+      }
       const key = options.key === undefined ? undefined : bearerToken(options.key);
-      if (options.key !== undefined && key === undefined) throw new Error('The key is empty.');
+      if (options.key !== undefined && key === undefined) {
+        throw new Error('The key is empty.');
+      }
       // writeEnv removes a key set to undefined, so pass only the given ones.
       const path = writeEnv(deps.cwd(), {
         ...(url === undefined ? {} : { [WEBHOOK_URL_ENV]: url }),
         ...(key === undefined ? {} : { [WEBHOOK_KEY_ENV]: key }),
       });
-      if (url !== undefined) console.log(`${WEBHOOK_URL_ENV}=${url}`);
-      if (key !== undefined) console.log(`${WEBHOOK_KEY_ENV}=${maskSecret(key)}`);
+      if (url !== undefined) {
+        console.log(`${WEBHOOK_URL_ENV}=${url}`);
+      }
+      if (key !== undefined) {
+        console.log(`${WEBHOOK_KEY_ENV}=${maskSecret(key)}`);
+      }
       console.log(`Saved to ${path}. Restart alert serve to use it.`);
     });
 
@@ -235,7 +269,9 @@ export function createAlertCommand(deps: AlertDeps = defaultDeps): Command {
     .action(async () => {
       loadEnvFile(deps.cwd());
       const webhook = grokBotWebhook(deps.env);
-      if (webhook === undefined) throw new Error(`${WEBHOOK_URL_ENV} is not set. Run alert update-grok-bot-webhook.`);
+      if (webhook === undefined) {
+        throw new Error(`${WEBHOOK_URL_ENV} is not set. Run alert update-grok-bot-webhook.`);
+      }
       const now = deps.now();
       const eventId = uuidv7(now);
       const body = JSON.stringify({
@@ -246,7 +282,9 @@ export function createAlertCommand(deps: AlertDeps = defaultDeps): Command {
         timestamp: new Date(now).toISOString(),
       });
       const result = classify(await postWebhook(deps.fetch, webhook, eventId, body));
-      if (result.kind !== 'success') throw new Error(`Grok Bot webhook failed: ${result.error}`);
+      if (result.kind !== 'success') {
+        throw new Error(`Grok Bot webhook failed: ${result.error}`);
+      }
       console.log(`Grok Bot webhook answered HTTP ${String(result.httpStatus)} (event ${eventId})`);
     });
 

@@ -14,7 +14,9 @@ export function redactUrl(value: string): string {
       url.username = '***';
       url.password = '';
     }
-    if (url.search !== '') url.search = '?***';
+    if (url.search !== '') {
+      url.search = '?***';
+    }
     url.hash = '';
     return url.toString();
   } catch {

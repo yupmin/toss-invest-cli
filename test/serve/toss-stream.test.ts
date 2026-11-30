@@ -52,7 +52,9 @@ function setup() {
 async function opened(sockets: FakeSocket[], index: number): Promise<FakeSocket> {
   await vi.advanceTimersByTimeAsync(0);
   const socket = sockets[index];
-  if (socket === undefined) throw new Error(`socket ${String(index)} not opened`);
+  if (socket === undefined) {
+    throw new Error(`socket ${String(index)} not opened`);
+  }
   socket.onopen?.();
   return socket;
 }

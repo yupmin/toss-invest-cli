@@ -54,7 +54,9 @@ export async function serve(options: DbOption): Promise<void> {
     store.close();
     throw new Error('No enabled symbols. Add one with alert add-symbol <symbol>.');
   }
-  if (webhook === undefined) log.warn(`${WEBHOOK_URL_ENV} is not set; alerts are recorded but not sent`);
+  if (webhook === undefined) {
+    log.warn(`${WEBHOOK_URL_ENV} is not set; alerts are recorded but not sent`);
+  }
 
   const stream = new TossTradeStream(
     {
@@ -73,7 +75,11 @@ export async function serve(options: DbOption): Promise<void> {
     instruments,
     {
       onTrade: (event) => { monitor.handle(event); },
-      onSubscribed: (fresh) => { if (fresh) void monitor.resync(); },
+      onSubscribed: (fresh) => {
+        if (fresh) {
+          void monitor.resync();
+        }
+      },
     },
   );
 
@@ -84,15 +90,21 @@ export async function serve(options: DbOption): Promise<void> {
   const reload = () => {
     try {
       const version = store.dataVersion();
-      if (version === dataVersion) return;
+      if (version === dataVersion) {
+        return;
+      }
       monitor.reload();
       const symbols = monitor.instruments();
       const key = symbolsKey(symbols);
       if (key === declared) {
         log.info('alert rules reloaded');
       } else {
-        if (symbols.length === 0) log.warn('no enabled symbols left; trades are ignored until one is added');
-        else log.info('symbols changed, subscribing again', { symbols: labels(symbols) });
+        if (symbols.length === 0) {
+          log.warn('no enabled symbols left; trades are ignored until one is added');
+        }
+        else {
+          log.info('symbols changed, subscribing again', { symbols: labels(symbols) });
+        }
         stream.setSymbols(symbols);
         declared = key;
       }
@@ -122,7 +134,9 @@ export async function serve(options: DbOption): Promise<void> {
   outbox.start();
   await stream.run();
 
-  for (const timer of timers) clearInterval(timer);
+  for (const timer of timers) {
+    clearInterval(timer);
+  }
   process.off('SIGINT', shutdown);
   process.off('SIGTERM', shutdown);
   await outbox.stop();

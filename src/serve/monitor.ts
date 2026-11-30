@@ -53,7 +53,9 @@ export class Monitor {
     // Removed and added again gives the symbol a new ID: it starts over.
     const ids = new Set(instruments.map((i) => i.id));
     for (const [k, t] of this.tracked) {
-      if (!ids.has(t.instrument.id)) this.tracked.delete(k);
+      if (!ids.has(t.instrument.id)) {
+        this.tracked.delete(k);
+      }
     }
     for (const instrument of instruments) {
       const k = key(instrument.market, instrument.symbol);
@@ -101,7 +103,9 @@ export class Monitor {
   private async refreshReference(t: Tracked, day: string): Promise<void> {
     try {
       const reference = await this.deps.loadReference(t.instrument, day);
-      if (t.day !== undefined && t.day !== reference.day) return;
+      if (t.day !== undefined && t.day !== reference.day) {
+        return;
+      }
       const liveHigh = t.reference?.day === reference.day ? t.reference.dayHigh : undefined;
       t.reference = { ...reference, dayHigh: maxDefined(reference.dayHigh, liveHigh) };
       t.retryReferenceAt = undefined;
@@ -116,14 +120,18 @@ export class Monitor {
   /** Drops invalid, out-of-order and duplicate trades. Returns whether the trade was used. */
   handle(event: PriceEvent): boolean {
     const t = this.tracked.get(key(event.market, event.symbol));
-    if (t === undefined) return false;
+    if (t === undefined) {
+      return false;
+    }
     if (!Number.isFinite(event.price) || event.price <= 0 || !Number.isFinite(event.timestamp)) {
       this.deps.log.warn('invalid trade dropped', { symbol: event.symbol, price: event.price });
       return false;
     }
     const last = t.last;
     if (last !== undefined) {
-      if (event.timestamp < last.timestamp) return false;
+      if (event.timestamp < last.timestamp) {
+        return false;
+      }
       if (event.timestamp === last.timestamp && event.price === last.price && event.volume === last.volume) {
         return false;
       }
@@ -136,7 +144,9 @@ export class Monitor {
     }
     t.last = { price: event.price, timestamp: event.timestamp, volume: event.volume };
     t.window.push({ price: event.price, timestamp: event.timestamp });
-    if (t.reference !== undefined) t.reference.dayHigh = maxDefined(t.reference.dayHigh, event.price);
+    if (t.reference !== undefined) {
+      t.reference.dayHigh = maxDefined(t.reference.dayHigh, event.price);
+    }
     this.evaluate(t, t.last);
     return true;
   }
@@ -148,9 +158,13 @@ export class Monitor {
    */
   private rollDay(t: Tracked, timestamp: number): string {
     const day = tradingDay(t.instrument.market, timestamp);
-    if (t.day === day) return day;
+    if (t.day === day) {
+      return day;
+    }
     t.day = day;
-    if (t.reference?.day === day) return day;
+    if (t.reference?.day === day) {
+      return day;
+    }
     // t.last is set only after the first trade's day, so it is the close of the previous day here.
     t.reference = { day, previousClose: t.last?.price, dayHigh: undefined };
     unprime(t);
@@ -167,7 +181,9 @@ export class Monitor {
     };
     for (const entry of t.rules) {
       const measurement = measure(entry.rule, view);
-      if (measurement === undefined) continue;
+      if (measurement === undefined) {
+        continue;
+      }
       const { outcome, state } = step(entry.rule, entry.state, measurement.value, last.timestamp);
       if (outcome === 'fire') {
         try {
@@ -185,7 +201,9 @@ export class Monitor {
       }
       // Only a fired alert changes the trigger history the database keeps.
       entry.state = state;
-      if (outcome === 'suppress') this.deps.log.info('crossing within cooldown dropped', { rule: entry.rule.name });
+      if (outcome === 'suppress') {
+        this.deps.log.info('crossing within cooldown dropped', { rule: entry.rule.name });
+      }
     }
   }
 }
@@ -218,7 +236,9 @@ export class PriceWindow {
     while (low <= high) {
       const mid = (low + high) >> 1;
       const point = this.points[mid];
-      if (point === undefined) break;
+      if (point === undefined) {
+        break;
+      }
       if (point.timestamp <= timestamp) {
         found = point;
         low = mid + 1;
@@ -234,7 +254,9 @@ export class PriceWindow {
 /** Unprimes every rule of the symbol, or with `referenceOnly` only the rules measured against the daily reference. */
 function unprime(t: Tracked, referenceOnly = false): void {
   for (const entry of t.rules) {
-    if (!referenceOnly || RULE_KINDS[entry.rule.type].reference) entry.state = { ...entry.state, primed: false };
+    if (!referenceOnly || RULE_KINDS[entry.rule.type].reference) {
+      entry.state = { ...entry.state, primed: false };
+    }
   }
 }
 
@@ -243,7 +265,11 @@ function key(market: string, symbol: string): string {
 }
 
 function maxDefined(a: number | undefined, b: number | undefined): number | undefined {
-  if (a === undefined) return b;
-  if (b === undefined) return a;
+  if (a === undefined) {
+    return b;
+  }
+  if (b === undefined) {
+    return a;
+  }
   return Math.max(a, b);
 }

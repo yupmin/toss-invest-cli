@@ -96,8 +96,12 @@ export interface RuleInput {
 
 /** Why `input` is not a valid rule, or `undefined` when it is. */
 export function ruleProblem(input: RuleInput): string | undefined {
-  if (!Number.isFinite(input.threshold)) return 'threshold must be a number';
-  if (input.type === 'PRICE' && input.threshold <= 0) return 'a PRICE threshold must be positive';
+  if (!Number.isFinite(input.threshold)) {
+    return 'threshold must be a number';
+  }
+  if (input.type === 'PRICE' && input.threshold <= 0) {
+    return 'a PRICE threshold must be positive';
+  }
   if ((input.type === 'PERCENT_CHANGE') !== (input.windowSeconds !== undefined)) {
     return 'window seconds are required for PERCENT_CHANGE and allowed only there';
   }
@@ -113,6 +117,8 @@ export function ruleProblem(input: RuleInput): string | undefined {
 
 export function defaultRuleName(symbol: string, input: RuleInput): string {
   const parts = [symbol, input.type, input.operator, String(input.threshold)];
-  if (input.windowSeconds !== undefined) parts.push(`${String(input.windowSeconds)}s`);
+  if (input.windowSeconds !== undefined) {
+    parts.push(`${String(input.windowSeconds)}s`);
+  }
   return parts.join(' ');
 }

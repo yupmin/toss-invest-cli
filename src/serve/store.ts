@@ -165,7 +165,9 @@ export class AlertStore {
   constructor(path: string) {
     const created = path !== ':memory:' && !existsSync(path);
     this.db = new DatabaseSync(path);
-    if (created) chmodSync(path, 0o600);
+    if (created) {
+      chmodSync(path, 0o600);
+    }
     this.db.exec(`
       PRAGMA journal_mode = WAL;
       PRAGMA synchronous = FULL;
@@ -181,17 +183,27 @@ export class AlertStore {
 
   private migrate(): void {
     const { user_version: version } = this.db.prepare('PRAGMA user_version').get() as { user_version: number };
-    if (version >= SCHEMA_VERSION) return;
+    if (version >= SCHEMA_VERSION) {
+      return;
+    }
     // Rebuilding a referenced table needs foreign keys off, which only applies outside a transaction.
     this.db.exec('PRAGMA foreign_keys = OFF');
     try {
       this.transaction(() => {
         // Another process may have migrated the file while this one waited for the lock.
         const { user_version: locked } = this.db.prepare('PRAGMA user_version').get() as { user_version: number };
-        if (locked >= SCHEMA_VERSION) return;
-        if (locked === 0) this.db.exec(SCHEMA);
-        else this.db.exec(UPGRADE);
-        if (this.db.prepare('PRAGMA foreign_key_check').all().length > 0) throw new Error('Migration broke a foreign key');
+        if (locked >= SCHEMA_VERSION) {
+          return;
+        }
+        if (locked === 0) {
+          this.db.exec(SCHEMA);
+        }
+        else {
+          this.db.exec(UPGRADE);
+        }
+        if (this.db.prepare('PRAGMA foreign_key_check').all().length > 0) {
+          throw new Error('Migration broke a foreign key');
+        }
         this.db.exec(`PRAGMA user_version = ${String(SCHEMA_VERSION)}`);
       });
     } finally {
@@ -253,7 +265,9 @@ export class AlertStore {
   removeSymbol(instrumentId: number): void {
     this.transaction(() => {
       const rules = this.db.prepare('SELECT id FROM alert_rules WHERE instrument_id = ?').all(instrumentId) as Row[];
-      for (const rule of rules) this.deleteRule(num(rule.id));
+      for (const rule of rules) {
+        this.deleteRule(num(rule.id));
+      }
       this.db.prepare('DELETE FROM instruments WHERE id = ?').run(instrumentId);
     });
   }
@@ -295,7 +309,9 @@ export class AlertStore {
       const rule = this.db
         .prepare('SELECT 1 FROM alert_rules WHERE id = ? AND instrument_id = ?')
         .get(ruleId, instrumentId);
-      if (rule === undefined) return false;
+      if (rule === undefined) {
+        return false;
+      }
       this.deleteRule(ruleId);
       return true;
     });
@@ -317,7 +333,9 @@ export class AlertStore {
       const upsert = this.db.prepare(`
         INSERT INTO webhook_endpoints (name) VALUES (?)
         ON CONFLICT (name) DO UPDATE SET enabled = 1 WHERE enabled = 0`);
-      for (const name of names) upsert.run(name);
+      for (const name of names) {
+        upsert.run(name);
+      }
       this.db
         .prepare(`UPDATE webhook_endpoints SET enabled = 0
           WHERE enabled = 1 AND name NOT IN (SELECT value FROM json_each(?))`)

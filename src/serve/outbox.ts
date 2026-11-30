@@ -37,8 +37,12 @@ const MAX_RETRIES = 3;
 export function webhookUrlProblem(value: string): string | undefined {
   try {
     const url = new URL(value);
-    if (url.protocol === 'https:') return undefined;
-    if (url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) return undefined;
+    if (url.protocol === 'https:') {
+      return undefined;
+    }
+    if (url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) {
+      return undefined;
+    }
   } catch {
     return `${WEBHOOK_URL_ENV} is not a URL`;
   }
@@ -48,11 +52,17 @@ export function webhookUrlProblem(value: string): string | undefined {
 /** The Grok Bot webhook when its URL is set. Throws on a URL it must not send to, or when the key is missing. */
 export function grokBotWebhook(env: NodeJS.ProcessEnv): WebhookConfig | undefined {
   const url = env[WEBHOOK_URL_ENV]?.trim();
-  if (url === undefined || url === '') return undefined;
+  if (url === undefined || url === '') {
+    return undefined;
+  }
   const problem = webhookUrlProblem(url);
-  if (problem !== undefined) throw new Error(problem);
+  if (problem !== undefined) {
+    throw new Error(problem);
+  }
   const key = bearerToken(env[WEBHOOK_KEY_ENV]);
-  if (key === undefined) throw new Error(`${WEBHOOK_KEY_ENV} is not set. Run alert update-grok-bot-webhook.`);
+  if (key === undefined) {
+    throw new Error(`${WEBHOOK_KEY_ENV} is not set. Run alert update-grok-bot-webhook.`);
+  }
   return { name: GROK_BOT, url, key };
 }
 
@@ -93,11 +103,17 @@ export function bearerToken(secret: string | undefined): string | undefined {
 
 /** 2xx succeeds. 429, 5xx and network errors retry. Any other status is final. */
 export function classify(outcome: Response | Error): AttemptResult {
-  if (outcome instanceof Error) return { kind: 'retryable', httpStatus: undefined, error: outcome.message };
+  if (outcome instanceof Error) {
+    return { kind: 'retryable', httpStatus: undefined, error: outcome.message };
+  }
   const { status } = outcome;
-  if (status >= 200 && status < 300) return { kind: 'success', httpStatus: status };
+  if (status >= 200 && status < 300) {
+    return { kind: 'success', httpStatus: status };
+  }
   const error = `HTTP ${String(status)}`;
-  if (status === 429 || status >= 500) return { kind: 'retryable', httpStatus: status, error };
+  if (status === 429 || status >= 500) {
+    return { kind: 'retryable', httpStatus: status, error };
+  }
   return { kind: 'permanent', httpStatus: status, error };
 }
 
@@ -149,7 +165,9 @@ export class OutboxWorker {
     const { store, log } = this.deps;
     try {
       const recovered = store.recoverLeases(this.deps.now(), MAX_RETRIES + 1);
-      if (recovered > 0) log.warn('expired delivery leases recovered', { count: recovered });
+      if (recovered > 0) {
+        log.warn('expired delivery leases recovered', { count: recovered });
+      }
       const due = store.claimDue(this.deps.now(), 20, LEASE_MS);
       await Promise.all(due.map((delivery) => this.deliver(delivery)));
     } catch (error) {

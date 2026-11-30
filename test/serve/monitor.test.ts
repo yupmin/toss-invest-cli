@@ -23,7 +23,9 @@ describe('price crossings', () => {
   it('alerts once per upward and once per downward crossing, and not while the condition holds', () => {
     const store = seededStore(PRICE_RULES);
     const { monitor, alerts } = monitorFor(store);
-    for (const [i, price] of [190, 196, 197, 199, 185, 179, 178, 175].entries()) monitor.handle(trade(price, i));
+    for (const [i, price] of [190, 196, 197, 199, 185, 179, 178, 175].entries()) {
+      monitor.handle(trade(price, i));
+    }
     expect(events(store).map((e) => [e.event_type, e.price])).toEqual([
       ['PRICE_CROSS_ABOVE', 196],
       ['PRICE_CROSS_BELOW', 179],
@@ -201,7 +203,11 @@ describe('daily references', () => {
 
 describe('restart', () => {
   let dir: string | undefined;
-  afterEach(() => { if (dir) rmSync(dir, { recursive: true, force: true }); });
+  afterEach(() => {
+    if (dir !== undefined) {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 
   it('keeps rules, events and the cooldown across restarts', () => {
     dir = mkdtempSync(join(tmpdir(), 'serve-'));

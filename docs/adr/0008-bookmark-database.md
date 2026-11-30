@@ -28,7 +28,7 @@ ADR 0007 kept each bookmark as a JSON file in `.state-dir`. Users now want to re
   - `sqlite` opens or creates the file and saves `TOSS_INVEST_DATABASE` and `TOSS_INVEST_SQLITE_PATH`. `--path` chooses another file. A new file gets mode `0600`, and its folder is created with mode `0700`.
   - `mysql` prompts for host, user name, password and database. The password is masked. The command then connects, and it saves the settings only if the connection works. Otherwise it prints `Cannot connect to <database>: <reason>. Nothing was saved.` and exits 1.
   - Switching back to `sqlite` leaves the MySQL variables in `.env`.
-- The MySQL connection uses TLS when the server offers it and does not check the certificate. This is the `mysql` client's default `ssl-mode=PREFERRED`. It falls back to a plain connection only when the server has no TLS. MySQL 8's default `caching_sha2_password` refuses a plain first login after the server restarts.
+- The MySQL connection uses TLS when the server offers it and does not check the certificate. This is the `mysql` client's default `ssl-mode=PREFERRED`. It falls back to a plain connection only when the server has no TLS. On that connection MySQL 8's default `caching_sha2_password` needs the server's RSA public key for the first login after the server restarts, so the CLI sets mysql2's `allowPublicKeyRetrieval` and fetches the key without checking it. A machine in the middle could swap the key, the same risk the unchecked certificate already accepts.
 - The schema is defined once, in `src/database/schema.ts`, as a list of logical columns. Each driver maps those columns to its own types.
 
   `bookmarks`

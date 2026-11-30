@@ -90,12 +90,15 @@ export async function openMysqlRepository(config: MysqlConfig): Promise<Bookmark
     connectTimeout: 10_000,
   };
   // Like the mysql client's default ssl-mode=PREFERRED: encrypt when the server offers TLS,
-  // without verifying its certificate. MySQL 8's caching_sha2_password refuses a plain first login.
+  // without verifying its certificate, and connect in plain text when it does not.
   try {
     return mysqlRepository(await createConnection({ ...options, ssl: { rejectUnauthorized: false } }));
   } catch (error) {
     if ((error as { code?: unknown }).code !== 'HANDSHAKE_NO_SSL_SUPPORT') throw error;
-    return mysqlRepository(await createConnection(options));
+    // Without TLS, a caching_sha2_password login needs the server's RSA public key, and mysql2
+    // refuses to fetch it unless allowPublicKeyRetrieval is set. Trusting that unverified key is
+    // the same exposure as the unverified certificate above.
+    return mysqlRepository(await createConnection({ ...options, allowPublicKeyRetrieval: true }));
   }
 }
 

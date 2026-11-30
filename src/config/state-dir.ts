@@ -5,7 +5,7 @@ export const STATE_DIR_NAME = '.state-dir';
 
 const DIR_MODE = 0o700;
 
-export function stateDirPath(dir: string): string {
+function stateDirPath(dir: string): string {
   return join(dir, STATE_DIR_NAME);
 }
 

@@ -16,7 +16,6 @@ import {
   bookmarkMissing,
   itemFieldColumns,
   type Bookmark,
-  type BookmarkChanges,
   type BookmarkItem,
   type BookmarkRepository,
   type Currency,
@@ -255,7 +254,7 @@ function sqliteRepository(db: DatabaseSync): BookmarkRepository {
         });
       }),
 
-    update: (key, changes: BookmarkChanges) =>
+    update: (key, changes) =>
       settle(() => {
         transaction(() => {
           const id = requireId(key);

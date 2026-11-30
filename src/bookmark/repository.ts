@@ -1,10 +1,10 @@
 import type { DatabaseConfig } from '../database/config.js';
-import type { Currency, TableReport } from '../database/schema.js';
+import { KEY_MAX_LENGTH, type Currency, type TableReport } from '../database/schema.js';
 
 export type { Currency } from '../database/schema.js';
 
-/** Letters, digits, `_` and `-`, at most 64 characters. */
-export const BOOKMARK_KEY = /^[A-Za-z0-9_-]{1,64}$/;
+/** Letters, digits, `_` and `-`, at most `KEY_MAX_LENGTH` characters. */
+export const BOOKMARK_KEY = new RegExp(`^[A-Za-z0-9_-]{1,${String(KEY_MAX_LENGTH)}}$`);
 
 /** A stored stock code: upper-case letters, digits, `.` and `-` (e.g. 005930, AAPL, BRK.B). */
 export const BOOKMARK_ITEM = /^[A-Z0-9.-]+$/;
@@ -77,7 +77,7 @@ export function bookmarkExists(key: string): Error {
 }
 
 /** The column each item field is stored in. */
-export const ITEM_FIELD_COLUMNS = {
+const ITEM_FIELD_COLUMNS = {
   quantity: 'quantity',
   currency: 'currency',
   averageCost: 'average_cost',

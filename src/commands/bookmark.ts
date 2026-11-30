@@ -12,7 +12,7 @@ import {
   type ItemFields,
 } from '../bookmark/repository.js';
 import { loadDatabaseConfig } from '../database/config.js';
-import { CURRENCIES, NAME_MAX_LENGTH } from '../database/schema.js';
+import { CURRENCIES, KEY_MAX_LENGTH, NAME_MAX_LENGTH } from '../database/schema.js';
 import { addOutputOptions, defaultFormat, formatResult, type OutputOptions } from '../output/format.js';
 
 export interface BookmarkDeps {
@@ -53,10 +53,10 @@ async function unknownSymbols(symbols: string[], context: () => ApiContext): Pro
   return symbols.filter((symbol) => !found.has(symbol));
 }
 
+const KEY_RULE = `1 to ${String(KEY_MAX_LENGTH)} letters, digits, _ and -`;
+
 function parseKey(value: string): string {
-  if (!BOOKMARK_KEY.test(value)) {
-    throw new InvalidArgumentError('use 1 to 64 letters, digits, _ and -.');
-  }
+  if (!BOOKMARK_KEY.test(value)) throw new InvalidArgumentError(`use ${KEY_RULE}.`);
   return value;
 }
 
@@ -118,7 +118,7 @@ function itemRows(bookmark: Bookmark) {
   }));
 }
 
-const KEY_HELP = 'bookmark key (1 to 64 letters, digits, _ and -)';
+const KEY_HELP = `bookmark key (${KEY_RULE})`;
 const SYMBOLS_HELP = 'stock code, or comma-separated codes (e.g. 005930,AAPL), in any case';
 
 export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command {

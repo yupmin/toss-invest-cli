@@ -8,8 +8,6 @@ export type ColumnSpec = { name: string; nullable: boolean } & (
   | { kind: 'string'; length: number }
 );
 
-export type ColumnKind = ColumnSpec['kind'];
-
 export interface TableSpec {
   name: string;
   columns: readonly ColumnSpec[];
@@ -23,7 +21,7 @@ export type Currency = (typeof CURRENCIES)[number];
 
 export const KEY_MAX_LENGTH = 64;
 export const NAME_MAX_LENGTH = 255;
-export const SYMBOL_MAX_LENGTH = 32;
+const SYMBOL_MAX_LENGTH = 32;
 
 const timestamps: readonly ColumnSpec[] = [
   { name: 'created_at', kind: 'timestamp', nullable: false },
@@ -62,7 +60,7 @@ export const TABLES: readonly TableSpec[] = [
 ];
 
 /** A column as the database reports it. */
-export interface ActualColumn {
+interface ActualColumn {
   name: string;
   type: string;
   nullable: boolean;
@@ -80,7 +78,7 @@ export function nullability(nullable: boolean): string {
 }
 
 /** Every difference between `actual` and `table`, one message each. */
-export function columnMismatches(
+function columnMismatches(
   table: TableSpec,
   actual: readonly ActualColumn[],
   types: ColumnTypes,
@@ -113,7 +111,7 @@ export interface TableReport {
   mismatches: string[];
 }
 
-export interface SchemaDriver {
+interface SchemaDriver {
   types: ColumnTypes;
   /** The columns of `table`, or an empty list when it does not exist. */
   columns: (table: string) => Promise<ActualColumn[]>;

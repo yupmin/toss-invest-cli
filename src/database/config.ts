@@ -25,7 +25,7 @@ export type DatabaseConfig = SqliteConfig | MysqlConfig;
 /** Relative to the working directory, like `.env`. */
 export const DEFAULT_SQLITE_PATH = join(STATE_DIR_NAME, 'toss-invest.sqlite');
 
-export interface HostAndPort {
+interface HostAndPort {
   host: string;
   port?: number;
 }

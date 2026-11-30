@@ -1,6 +1,6 @@
 # 0007. Keep bookmarks as named lists of stock codes in `.state-dir`
 
-- Status: Accepted
+- Status: Accepted; storage and `show` superseded by [ADR 0008](0008-bookmark-database.md)
 - Date: 2026-11-29
 
 ## Context

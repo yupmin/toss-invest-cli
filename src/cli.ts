@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import './suppress-sqlite-warning.js';
 import { Command } from 'commander';
 import pkg from '../package.json' with { type: 'json' };
 import { createAccountCommand } from './commands/account.js';

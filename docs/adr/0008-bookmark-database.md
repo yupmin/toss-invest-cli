@@ -1,6 +1,6 @@
 # 0008. Store bookmarks in SQLite or MySQL
 
-- Status: Accepted
+- Status: Accepted. The drivers are superseded by ADR 0009.
 - Date: 2026-11-30
 
 ## Context

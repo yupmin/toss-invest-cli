@@ -12,7 +12,9 @@ import {
   type BookmarkRepository,
   type ItemFields,
 } from '../bookmark/repository.js';
+import { loadBookmarkOutputTimeZone } from '../config/env.js';
 import { loadDatabaseConfig } from '../database/config.js';
+import { localizeDateTimes } from '../time/timezone.js';
 import { CURRENCIES, KEY_MAX_LENGTH, NAME_MAX_LENGTH } from '../database/schema.js';
 import { addOutputOptions, defaultFormat, formatResult, type OutputOptions } from '../output/format.js';
 import { enumParser, parseDecimalNumber } from './options.js';
@@ -21,12 +23,14 @@ export interface BookmarkDeps {
   isTTY: () => boolean;
   context: () => ApiContext;
   openRepository: () => Promise<BookmarkRepository>;
+  bookmarkOutputTimeZone: () => string | undefined;
 }
 
 const defaultDeps: BookmarkDeps = {
   isTTY: () => process.stdout.isTTY,
   context: () => createApiContext(process.cwd()),
   openRepository: () => openBookmarkRepository(loadDatabaseConfig(process.cwd())),
+  bookmarkOutputTimeZone: () => loadBookmarkOutputTimeZone(process.cwd()),
 };
 
 const SYMBOLS_PER_REQUEST = 200;
@@ -240,7 +244,7 @@ export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command
     const found = await withBookmarkRepository(deps.openRepository, (repository) => requireBookmark(repository, key));
     const format = options.format ?? defaultFormat(deps.isTTY());
     if (format === 'json' || options.jsonPath !== undefined) {
-      const result = {
+      let result: Record<string, unknown> = {
         key: found.key,
         name: found.name,
         deposit: found.deposit,
@@ -249,6 +253,10 @@ export function createBookmarkCommand(deps: BookmarkDeps = defaultDeps): Command
         'updated-at': found.updatedAt,
         items: itemRows(found),
       };
+      const outputTimeZone = deps.bookmarkOutputTimeZone();
+      if (outputTimeZone !== undefined) {
+        result = localizeDateTimes(result, outputTimeZone) as Record<string, unknown>;
+      }
       console.log(formatResult(result, options, deps.isTTY()));
       return;
     }

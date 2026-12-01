@@ -161,6 +161,22 @@ export function loadTimeZone(dir: string): string {
   return value;
 }
 
+/**
+ * Zone for bookmark `show` output. When `TOSS_INVEST_TIMEZONE` is unset, returns `undefined` so
+ * timestamps stay as stored UTC (`...Z`). When set, returns that IANA zone (same key as API output).
+ */
+export function loadBookmarkOutputTimeZone(dir: string): string | undefined {
+  loadEnvFile(dir);
+  const value = process.env[ENV_KEYS.timeZone];
+  if (value === undefined || value === '') {
+    return undefined;
+  }
+  if (!isTimeZone(value)) {
+    throw new Error(`${ENV_KEYS.timeZone} is not an IANA time zone: '${value}'. Run \`toss-invest-cli config set timezone <zone>\`.`);
+  }
+  return value;
+}
+
 /** Read-only unless `TOSS_INVEST_READ_ONLY` is exactly `0`. */
 export function loadReadOnly(dir: string): boolean {
   loadEnvFile(dir);

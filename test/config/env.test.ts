@@ -3,7 +3,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseEnv } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ENV_KEYS, loadReadOnly, loadTimeZone, maskSecret, writeEnv } from '../../src/config/env.js';
+import {
+  ENV_KEYS,
+  loadBookmarkOutputTimeZone,
+  loadReadOnly,
+  loadTimeZone,
+  maskSecret,
+  writeEnv,
+} from '../../src/config/env.js';
 import { systemTimeZone } from '../../src/time/timezone.js';
 
 const creds = { TOSS_INVEST_CLIENT_ID: 'my-id', TOSS_INVEST_CLIENT_SECRET: 'my-secret-1234' };
@@ -130,6 +137,30 @@ describe('loadTimeZone', () => {
     writeEnv(dir, { TOSS_INVEST_TIMEZONE: 'Mars/Olympus' });
 
     expect(() => loadTimeZone(dir)).toThrow("TOSS_INVEST_TIMEZONE is not an IANA time zone: 'Mars/Olympus'");
+  });
+});
+
+describe('loadBookmarkOutputTimeZone', () => {
+  afterEach(() => {
+    Reflect.deleteProperty(process.env, ENV_KEYS.timeZone);
+  });
+
+  it('returns undefined when TOSS_INVEST_TIMEZONE is unset', () => {
+    expect(loadBookmarkOutputTimeZone(dir)).toBeUndefined();
+  });
+
+  it('returns the IANA zone when set', () => {
+    writeEnv(dir, { TOSS_INVEST_TIMEZONE: 'America/New_York' });
+
+    expect(loadBookmarkOutputTimeZone(dir)).toBe('America/New_York');
+  });
+
+  it('rejects a name that is not an IANA zone', () => {
+    writeEnv(dir, { TOSS_INVEST_TIMEZONE: 'Mars/Olympus' });
+
+    expect(() => loadBookmarkOutputTimeZone(dir)).toThrow(
+      "TOSS_INVEST_TIMEZONE is not an IANA time zone: 'Mars/Olympus'",
+    );
   });
 });
 

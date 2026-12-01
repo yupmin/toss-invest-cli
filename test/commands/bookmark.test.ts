@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -6,7 +6,9 @@ import { CommanderError } from 'commander';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openBookmarkRepository, withBookmarkRepository } from '../../src/bookmark/repository.js';
 import { createBookmarkCommand } from '../../src/commands/bookmark.js';
+import { loadBookmarkOutputTimeZone } from '../../src/config/env.js';
 import { createSqliteFile, type DatabaseConfig } from '../../src/database/config.js';
+import { formatIso } from '../../src/time/timezone.js';
 import { fakeHttp, json } from '../support/fake-http.js';
 
 let dir: string;
@@ -72,6 +74,7 @@ async function run(args: string[], isTTY = false) {
       };
     },
     openRepository: () => openBookmarkRepository(database),
+    bookmarkOutputTimeZone: () => loadBookmarkOutputTimeZone(dir),
   });
   for (const each of [command, ...command.commands]) {
     each.exitOverride().configureOutput({ writeErr: () => undefined });
@@ -511,18 +514,31 @@ describe('bookmark show', () => {
 
     const shown = await show('tech');
 
+    expect(shown['created-at']).toMatch(/Z$/);
+    expect(shown['updated-at']).toMatch(/Z$/);
     expect(shown).toEqual({
       key: 'tech',
       name: 'Tech',
       deposit: 0,
       currency: 'USD',
-      'created-at': expect.stringMatching(/^\d{4}-\d\d-\d\dT/) as unknown,
-      'updated-at': expect.stringMatching(/^\d{4}-\d\d-\d\dT/) as unknown,
+      'created-at': shown['created-at'],
+      'updated-at': shown['updated-at'],
       items: [
         { symbol: '005930', quantity: 10, currency: 'KRW', 'average-cost': 71000 },
         { symbol: 'AAPL', quantity: 0, currency: 'USD', 'average-cost': 0 },
       ],
     });
+  });
+
+  it('prints created-at and updated-at in TOSS_INVEST_TIMEZONE when set', async () => {
+    await run(['store', 'tech', '--name', 'Tech']);
+    const utc = await show('tech');
+    writeFileSync(join(dir, '.env'), "TOSS_INVEST_TIMEZONE='America/New_York'\n");
+
+    const localized = await show('tech');
+    const instant = Date.parse(utc['created-at']);
+    expect(localized['created-at']).toBe(formatIso(instant, 'America/New_York'));
+    expect(localized['updated-at']).toBe(formatIso(Date.parse(utc['updated-at']), 'America/New_York'));
   });
 
   it('prints the name and an item table on a TTY, and items alone as CSV', async () => {

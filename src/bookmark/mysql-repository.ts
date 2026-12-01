@@ -78,6 +78,8 @@ export async function openMysqlRepository(config: MysqlConfig): Promise<Bookmark
     user: config.user,
     password: config.password,
     database: config.database,
+    // DATETIME values are UTC; the driver converts them to and from Date.
+    timezone: 'Z' as const,
     connectTimeout: 10_000,
   };
   // Like the mysql client's default ssl-mode=PREFERRED: encrypt when the server offers TLS,
@@ -98,6 +100,14 @@ export async function openMysqlRepository(config: MysqlConfig): Promise<Bookmark
     // refuses to fetch it unless allowPublicKeyRetrieval is set. Trusting that unverified key is
     // the same exposure as the unverified certificate above.
     settings = { ...options, allowPublicKeyRetrieval: true };
+    try {
+      await (await createConnection(settings)).end();
+    } catch (retryError) {
+      const retry = retryError as { sqlMessage?: unknown };
+      throw typeof retry.sqlMessage === 'string'
+        ? new Error(retry.sqlMessage, { cause: retryError })
+        : retryError;
+    }
   }
   const mysql = new MysqlClient({ adapter: new PrismaMariaDb(settings) });
   // The same models as the SQLite client, with BigInt ids that the repository passes through unread.

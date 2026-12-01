@@ -1,0 +1,43 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../../src/generated/sqlite"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+enum Currency {
+  USD
+  KRW
+}
+
+model Bookmark {
+  id        Int            @id @default(autoincrement())
+  key       String         @unique
+  name      String
+  deposit   Float          @default(0)
+  currency  Currency       @default(USD)
+  createdAt DateTime       @map("created_at")
+  updatedAt DateTime       @map("updated_at")
+  items     BookmarkItem[]
+
+  @@map("bookmarks")
+}
+
+model BookmarkItem {
+  id          Int      @id @default(autoincrement())
+  bookmarkId  Int      @map("bookmark_id")
+  symbol      String
+  quantity    Float    @default(0)
+  currency    Currency @default(USD)
+  averageCost Float    @default(0) @map("average_cost")
+  createdAt   DateTime @map("created_at")
+  updatedAt   DateTime @map("updated_at")
+  bookmark    Bookmark @relation(fields: [bookmarkId], references: [id], onDelete: Cascade)
+
+  @@unique([bookmarkId, symbol])
+  @@index([symbol], map: "bookmark_items_symbol")
+  @@map("bookmark_items")
+}

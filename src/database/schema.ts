@@ -140,7 +140,7 @@ export interface TableReport {
   mismatches: string[];
 }
 
-interface SchemaDriver {
+export interface SchemaDriver {
   types: ColumnTypes;
   /** The columns of `table`, or an empty list when it does not exist. */
   columns: (table: string) => Promise<ActualColumn[]>;

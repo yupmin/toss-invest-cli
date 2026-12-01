@@ -1,0 +1,43 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../../src/generated/mysql"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum Currency {
+  USD
+  KRW
+}
+
+model Bookmark {
+  id        BigInt         @id @default(autoincrement()) @db.UnsignedBigInt
+  key       String         @unique @db.VarChar(64)
+  name      String         @db.VarChar(255)
+  deposit   Float          @default(0) @db.Double
+  currency  Currency       @default(USD)
+  createdAt DateTime       @map("created_at") @db.DateTime(3)
+  updatedAt DateTime       @map("updated_at") @db.DateTime(3)
+  items     BookmarkItem[]
+
+  @@map("bookmarks")
+}
+
+model BookmarkItem {
+  id          BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  bookmarkId  BigInt   @map("bookmark_id") @db.UnsignedBigInt
+  symbol      String   @db.VarChar(32)
+  quantity    Float    @default(0) @db.Double
+  currency    Currency @default(USD)
+  averageCost Float    @default(0) @map("average_cost") @db.Double
+  createdAt   DateTime @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime @map("updated_at") @db.DateTime(3)
+  bookmark    Bookmark @relation(fields: [bookmarkId], references: [id], onDelete: Cascade)
+
+  @@unique([bookmarkId, symbol])
+  @@index([symbol], map: "bookmark_items_symbol")
+  @@map("bookmark_items")
+}

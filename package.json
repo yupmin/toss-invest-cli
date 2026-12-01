@@ -4,7 +4,7 @@
   "description": "Toss Invest CLI",
   "scripts": {
     "dev": "tsx src/cli.ts",
-    "build": "tsup",
+    "build": "npm run db:generate && tsup",
     "prepare": "npm run build",
     "start": "node dist/cli.js",
     "typecheck": "tsc --noEmit",
@@ -14,7 +14,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "spec:update": "tsx scripts/update-spec.ts"
+    "spec:update": "tsx scripts/update-spec.ts",
+    "db:generate": "prisma generate --schema prisma/sqlite/schema.prisma && prisma generate --schema prisma/mysql/schema.prisma"
   },
   "keywords": [],
   "author": "",
@@ -22,14 +23,18 @@
   "type": "module",
   "dependencies": {
     "@inquirer/prompts": "^8.8.1",
+    "@prisma/adapter-better-sqlite3": "7.10.1",
+    "@prisma/adapter-mariadb": "7.10.1",
+    "@prisma/client": "7.10.1",
     "commander": "^15.1.0",
-    "mysql2": "^3.26.0"
+    "mariadb": "3.5.4"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.11",
     "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.16.0",
+    "prisma": "7.10.1",
     "tsup": "^9.0.0",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
@@ -44,6 +49,6 @@
     "spec"
   ],
   "engines": {
-    "node": ">=22"
+    "node": ">=22.12"
   }
 }

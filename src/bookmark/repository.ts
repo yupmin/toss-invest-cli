@@ -84,62 +84,6 @@ export function bookmarkExists(key: string): Error {
   return new Error(`Bookmark ${key} already exists`);
 }
 
-/** The column each item field is stored in. */
-const ITEM_FIELD_COLUMNS = {
-  quantity: 'quantity',
-  currency: 'currency',
-  averageCost: 'average_cost',
-} as const satisfies Record<keyof Required<ItemFields>, string>;
-
-/** The column each bookmark field is stored in. */
-const BOOKMARK_FIELD_COLUMNS = {
-  name: 'name',
-  deposit: 'deposit',
-  currency: 'currency',
-} as const satisfies Record<keyof Required<BookmarkFields>, string>;
-
-type FieldColumn = [string, number | string];
-
-/** `[column, value]` for each field of `fields` that is set, in the order of `columns`. */
-function fieldColumns<F extends object>(columns: Record<keyof F, string>, fields: F): FieldColumn[] {
-  return (Object.keys(columns) as (keyof F)[]).flatMap((field) => {
-    const value = fields[field] as number | string | undefined;
-    return value === undefined ? [] : [[columns[field], value]];
-  });
-}
-
-export const bookmarkFieldColumns = (fields: BookmarkFields) => fieldColumns(BOOKMARK_FIELD_COLUMNS, fields);
-export const itemFieldColumns = (fields: ItemFields) => fieldColumns(ITEM_FIELD_COLUMNS, fields);
-
-/** The `SET` list of an UPDATE that sets `columns` and `updated_at`, with its parameters. */
-export function setClause(
-  columns: readonly FieldColumn[],
-  at: unknown,
-  q: (identifier: string) => string,
-): { sql: string; params: unknown[] } {
-  return {
-    sql: [...columns.map(([column]) => column), 'updated_at'].map((column) => `${q(column)} = ?`).join(', '),
-    params: [...columns.map(([, value]) => value), at],
-  };
-}
-
-/**
- * The columns and one row of values per symbol of an item INSERT. Fields left
- * out are not listed, so the database fills in their defaults.
- */
-export function itemInsertRows(
-  id: number,
-  symbols: readonly string[],
-  fields: ItemFields,
-  at: unknown,
-): { columns: string[]; rows: unknown[][] } {
-  const set = itemFieldColumns(fields);
-  return {
-    columns: ['bookmark_id', 'symbol', ...set.map(([column]) => column), 'created_at', 'updated_at'],
-    rows: symbols.map((symbol) => [id, symbol, ...set.map(([, value]) => value), at, at]),
-  };
-}
-
 /** The symbols `next` adds to `current` and the ones it drops, each in its list's order. */
 export function diffSymbols(
   current: readonly string[],
@@ -151,46 +95,13 @@ export function diffSymbols(
   };
 }
 
-/** An item from a `bookmark_items` row; `toIso` reads the driver's timestamp value. */
-function toItem(row: Record<string, unknown>, toIso: (value: unknown) => string): BookmarkItem {
-  return {
-    symbol: row.symbol as string,
-    quantity: row.quantity as number,
-    currency: row.currency as Currency,
-    averageCost: row.average_cost as number,
-    createdAt: toIso(row.created_at),
-    updatedAt: toIso(row.updated_at),
-  };
+/** Prisma's error code for a table that does not exist. */
+function isMissingTable(error: unknown): boolean {
+  return (error as { code?: unknown } | undefined)?.code === 'P2021';
 }
 
-/** A bookmark from its `bookmarks` row and its `bookmark_items` rows. */
-export function toBookmark(
-  key: string,
-  row: Record<string, unknown>,
-  items: readonly Record<string, unknown>[],
-  toIso: (value: unknown) => string,
-): Bookmark {
-  return {
-    key,
-    name: row.name as string,
-    deposit: row.deposit as number,
-    currency: row.currency as Currency,
-    createdAt: toIso(row.created_at),
-    updatedAt: toIso(row.updated_at),
-    items: items.map((item) => toItem(item, toIso)),
-  };
-}
-
-/** A `list` row; the drivers return the count as a number or a string. */
-export function toSummary(row: Record<string, unknown>): BookmarkSummary {
-  return { key: row.key as string, name: row.name as string, itemCount: Number(row.item_count) };
-}
-
-/** Every method of `repository`, with the driver's missing-table error turned into `TABLES_MISSING`. */
-function translateMissingTable(
-  repository: BookmarkRepository,
-  isMissingTable: (error: unknown) => boolean,
-): BookmarkRepository {
+/** Every method of `repository`, with a missing-table error turned into `TABLES_MISSING`. */
+function translateMissingTable(repository: BookmarkRepository): BookmarkRepository {
   const methods = Object.entries(repository) as [string, (...args: never[]) => Promise<unknown>][];
   return Object.fromEntries(
     methods.map(([name, method]) => [
@@ -216,11 +127,11 @@ export async function openBookmarkRepository(
     if (create) {
       createSqliteFile(config);
     }
-    const { openSqliteRepository, isMissingTable } = await import('./sqlite-repository.js');
-    return translateMissingTable(openSqliteRepository(config), isMissingTable);
+    const { openSqliteRepository } = await import('./sqlite-repository.js');
+    return translateMissingTable(openSqliteRepository(config));
   }
-  const { openMysqlRepository, isMissingTable } = await import('./mysql-repository.js');
-  return translateMissingTable(await openMysqlRepository(config), isMissingTable);
+  const { openMysqlRepository } = await import('./mysql-repository.js');
+  return translateMissingTable(await openMysqlRepository(config));
 }
 
 /** Opens the repository with `open`, runs `work`, and always closes it. */

@@ -1,4 +1,5 @@
 import { PrismaMariaDb } from '@prisma/adapter-mariadb';
+import { BOOKMARK_MYSQL_CONNECTION_TIMEZONE } from '../database/bookmark-timezone.js';
 import type { MysqlConfig } from '../database/config.js';
 import {
   columnConstraints,
@@ -78,8 +79,7 @@ export async function openMysqlRepository(config: MysqlConfig): Promise<Bookmark
     user: config.user,
     password: config.password,
     database: config.database,
-    // DATETIME values are UTC; the driver converts them to and from Date.
-    timezone: 'Z' as const,
+    timezone: BOOKMARK_MYSQL_CONNECTION_TIMEZONE,
     connectTimeout: 10_000,
   };
   // Like the mysql client's default ssl-mode=PREFERRED: encrypt when the server offers TLS,

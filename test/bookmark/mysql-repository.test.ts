@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { BOOKMARK_MYSQL_CONNECTION_TIMEZONE } from '../../src/database/bookmark-timezone.js';
 
 const createConnection = vi.fn();
 
@@ -28,11 +29,11 @@ describe('openMysqlRepository', () => {
     expect(createConnection).toHaveBeenCalledTimes(2);
     expect(createConnection.mock.calls[0]?.[0]).toMatchObject({
       ssl: { rejectUnauthorized: false },
-      timezone: 'Z',
+      timezone: BOOKMARK_MYSQL_CONNECTION_TIMEZONE,
     });
     expect(createConnection.mock.calls[1]?.[0]).toMatchObject({
       allowPublicKeyRetrieval: true,
-      timezone: 'Z',
+      timezone: BOOKMARK_MYSQL_CONNECTION_TIMEZONE,
     });
     expect(createConnection.mock.calls[1]?.[0]).not.toHaveProperty('ssl');
   });

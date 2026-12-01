@@ -5,33 +5,19 @@
 
 ## Context
 
-Every API call needs the same things: the base URL, error parsing, and rate-limit handling. The API limits requests per second and answers 429 with `Retry-After`. The official docs are the reference.
+Every API call shares base URL handling, error parsing, and rate limits. The API returns 429 with `Retry-After`.
 
 ## Decision
 
-- `spec/openapi.json` holds the official OpenAPI document and is committed. `npm run spec:update` refreshes it and prints the version change. `check-version` compares its `info.version` with the live spec and exits with code 1 when they differ.
-- `src/http/send.ts` is the only code that calls `fetch`.
-- Retry policy. A request is retried at most 3 times.
-
-| Outcome | Retried methods | Wait |
-| --- | --- | --- |
-| 429 | All | `Retry-After`, else backoff |
-| Network error, 502, 503, 504 | `GET` only | Backoff |
-| Anything else | None | |
-
-- Backoff is 1s, 2s, then 4s, plus jitter, as the docs recommend.
-- A 429 means the server never ran the request, so retrying is safe for any method. After a 5xx the request may already have run, so a write is not retried. Retrying it could place an order twice.
-- An error prints one line to stderr, `Error: <message> (code, status, requestId)`, and the CLI exits with code 1.
+- `spec/openapi.json` is the committed OpenAPI spec. `npm run spec:update` refreshes it. `check-version` compares `info.version` to the live spec and exits 1 on mismatch.
+- Only `src/http/send.ts` calls `fetch`.
+- At most 3 retries per request.
+  - 429: retry any method; wait `Retry-After` or exponential backoff (1s, 2s, 4s + jitter).
+  - Network error or 502/503/504: retry `GET` only with the same backoff.
+  - Other outcomes: no retry.
+- Errors: one stderr line `Error: <message> (code, status, requestId)`; exit code 1.
 
 ## Consequences
 
-- Read commands survive short outages. Write commands fail fast, and the user decides whether to retry.
-- The saved spec can fall behind the live API until someone refreshes it.
-
-## Alternatives considered
-
-| Option | Why not |
-| --- | --- |
-| Retry every method on 5xx | Can duplicate orders. |
-| HTTP library (`axios`, `ky`) | `fetch` is enough. |
-| Generated client from the spec | Too early, before we know which endpoints the CLI needs. |
+- Reads survive brief outages; writes fail fast after non-retryable errors.
+- The committed spec can lag the live API until refreshed.

@@ -56,6 +56,11 @@ const TEXT = {
     high: '고가',
     low: '저가',
     close: '종가',
+    openLong: '시가',
+    highLong: '고가',
+    lowLong: '저가',
+    closeLong: '종가',
+    change: '전봉 대비',
   },
   en: {
     title: { '1m': '1-minute candles', '1d': 'daily candles' },
@@ -71,6 +76,11 @@ const TEXT = {
     high: 'H',
     low: 'L',
     close: 'C',
+    openLong: 'Open',
+    highLong: 'High',
+    lowLong: 'Low',
+    closeLong: 'Close',
+    change: 'Change',
   },
 };
 
@@ -129,7 +139,7 @@ function main() {
   const svgPath = `${base}.svg`;
   const htmlPath = `${base}.html`;
   const pngPath = `${base}.png`;
-  writeFileSync(svgPath, renderSvg(chart, { dark: false }));
+  writeFileSync(svgPath, renderSvg(chart, { interactive: false }));
   writeFileSync(htmlPath, renderHtml(chart));
 
   let rasterizer = null;
@@ -260,6 +270,10 @@ function buildChart(candles, { display, interval, symbol, lang }) {
     return { ...candle, ma };
   });
   const rows = all.slice(-display);
+  const offset = all.length - rows.length;
+  rows.forEach((r, i) => {
+    r.prevClose = offset + i > 0 ? all[offset + i - 1].close : null;
+  });
   const missingMa = MA_PERIODS.filter((p) => rows.every((r) => r.ma[p] === null));
   const partialMa = MA_PERIODS.filter((p) => !missingMa.includes(p) && rows.some((r) => r.ma[p] === null));
 
@@ -432,7 +446,7 @@ function volumeScale(rows) {
   return { max: Math.max(step, Math.ceil(top / step) * step), step };
 }
 
-function renderSvg(chart, { dark }) {
+function renderSvg(chart, { interactive }) {
   const { rows, lang, interval } = chart;
   const t = TEXT[lang];
   const plotW = W - LEFT - RIGHT;
@@ -457,7 +471,8 @@ function renderSvg(chart, { dark }) {
   .sub { font-size: 13px; fill: #6c757d; }
   .note { font-size: 11px; fill: #868e96; }
   .hit { fill: transparent; }
-  .hit:hover { fill: rgba(134, 142, 150, 0.12); }${dark ? `
+  .hit:hover { fill: rgba(134, 142, 150, 0.12); }
+  .cross { stroke: #868e96; stroke-width: 1; stroke-dasharray: 3 3; pointer-events: none; }${interactive ? `
   @media (prefers-color-scheme: dark) {
     .bg { fill: #151515; }
     .grid { stroke: #2b2b2b; }
@@ -465,6 +480,7 @@ function renderSvg(chart, { dark }) {
     text { fill: #c1c2c5; }
     .title { fill: #f1f3f5; }
     .sub, .note { fill: #909296; }
+    .hit:hover { fill: rgba(200, 200, 200, 0.10); }
   }` : ''}
 </style>`);
   out.push(`<rect class="bg" x="0" y="0" width="${W}" height="${H}"/>`);
@@ -550,13 +566,22 @@ function renderSvg(chart, { dark }) {
     out.push(`<text x="${x}" y="${VOL_BOTTOM + 16}" text-anchor="middle">${esc(label)}</text>`);
   });
 
-  // Hover areas with per-candle details.
+  // Hover areas with per-candle details: a native title in the SVG file,
+  // and a data index for the HTML page's own tooltip and crosshair.
+  if (interactive) {
+    out.push(`<line id="crosshair" class="cross" x1="0" x2="0" y1="${PRICE_TOP}" y2="${VOL_BOTTOM}" visibility="hidden"/>`);
+  }
   rows.forEach((r, i) => {
+    const hit = `class="hit" x="${(LEFT + slot * i).toFixed(1)}" y="${PRICE_TOP}" width="${slot.toFixed(1)}" height="${VOL_BOTTOM - PRICE_TOP}"`;
+    if (interactive) {
+      out.push(`<rect ${hit} data-i="${i}" data-x="${xAt(i).toFixed(1)}"/>`);
+      return;
+    }
     const wc = wallClock(r.timestamp);
     const when = interval === '1d' ? wc.date : `${wc.date} ${wc.hm}`;
     const mas = MA_PERIODS.map((p) => `${t.ma(p)} ${r.ma[p] === null ? t.missing : formatNumber(r.ma[p], maDecimals)}`).join('  ');
     const tip = `${when}\n${t.open} ${formatNumber(r.open, tipDecimals)}  ${t.high} ${formatNumber(r.high, tipDecimals)}  ${t.low} ${formatNumber(r.low, tipDecimals)}  ${t.close} ${formatNumber(r.close, tipDecimals)}\n${t.volume} ${formatNumber(r.volume, 0)}\n${mas}`;
-    out.push(`<rect class="hit" x="${(LEFT + slot * i).toFixed(1)}" y="${PRICE_TOP}" width="${slot.toFixed(1)}" height="${VOL_BOTTOM - PRICE_TOP}"><title>${esc(tip)}</title></rect>`);
+    out.push(`<rect ${hit}><title>${esc(tip)}</title></rect>`);
   });
 
   // Legend below the chart.
@@ -588,13 +613,54 @@ function renderSvg(chart, { dark }) {
   return `${out.join('\n')}\n`;
 }
 
+// Per-candle values for the HTML tooltip, formatted here so the page only displays them.
+function tooltipData(chart) {
+  const t = TEXT[chart.lang];
+  const minDigits = chart.currency === 'KRW' ? 0 : Math.min(2, chart.decimals);
+  const price = (v) =>
+    new Intl.NumberFormat('en-US', { minimumFractionDigits: minDigits, maximumFractionDigits: chart.decimals }).format(v);
+  const maPrice = (v) =>
+    new Intl.NumberFormat('en-US', { minimumFractionDigits: minDigits, maximumFractionDigits: Math.max(chart.decimals, 2) }).format(v);
+  return chart.rows.map((r) => {
+    const wc = wallClock(r.timestamp);
+    let change = null;
+    if (r.prevClose !== null && r.prevClose !== 0) {
+      const diff = r.close - r.prevClose;
+      const pct = (diff / r.prevClose) * 100;
+      const sign = diff > 0 ? '+' : '';
+      change = {
+        text: `${sign}${price(diff)} (${sign}${pct.toFixed(2)}%)`,
+        dir: Math.sign(diff),
+      };
+    }
+    return {
+      when: chart.interval === '1d' ? wc.date : `${wc.date} ${wc.hm}`,
+      up: r.close >= r.open,
+      items: [
+        { label: t.openLong, value: price(r.open) },
+        { label: t.highLong, value: price(r.high) },
+        { label: t.lowLong, value: price(r.low) },
+        { label: t.closeLong, value: price(r.close) },
+        { label: t.change, value: change === null ? '–' : change.text, dir: change?.dir ?? 0 },
+        { label: t.volume, value: formatNumber(r.volume, 0) },
+        ...MA_PERIODS.map((p) => ({
+          label: t.ma(p),
+          value: r.ma[p] === null ? t.missing : maPrice(r.ma[p]),
+          color: COLORS[`ma${p}`],
+        })),
+      ],
+    };
+  });
+}
+
 function renderHtml(chart) {
   const template = readFileSync(new URL('../assets/candle-chart.html', import.meta.url), 'utf8');
   const title = `${chart.symbol} · ${TEXT[chart.lang].title[chart.interval]}`;
   return template
     .replace('__LANG__', () => chart.lang)
     .replace('__TITLE__', () => esc(title))
-    .replace('__SVG__', () => renderSvg(chart, { dark: true }));
+    .replace('__SVG__', () => renderSvg(chart, { interactive: true }))
+    .replace('__TIPS__', () => JSON.stringify(tooltipData(chart)).replaceAll('<', '\\u003c'));
 }
 
 // ---------- output ----------

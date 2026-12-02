@@ -94,6 +94,14 @@ describe('render-chart.mjs', () => {
     const html = readFileSync(summary.files.html, 'utf8');
     expect(html).toContain('<html lang="ko">');
     expect(html).toContain('<svg');
+    expect(html).toContain('id="crosshair"');
+    expect(html.match(/data-i="/g)).toHaveLength(30);
+    const tipsJson = /<script type="application\/json" id="chart-tips">([^]*?)<\/script>/.exec(html)?.[1] ?? '[]';
+    const tips = JSON.parse(tipsJson) as { when: string; items: { label: string; value: string }[] }[];
+    expect(tips).toHaveLength(30);
+    expect(tips.at(-1)?.items.map((item) => item.label)).toContain('전봉 대비');
+    expect(tips.at(-1)?.items.find((item) => item.label === '종가')?.value).toBe('89.0');
+    expect(svg).toContain('<title>');
   });
 
   it('omits averages without enough history and warns', () => {

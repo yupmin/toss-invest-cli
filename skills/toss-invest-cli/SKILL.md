@@ -44,7 +44,8 @@ Trading commands take `-a, --account <seq>`; without it the CLI uses `TOSS_INVES
 | Orders placed, filled or pending | `order-history list\|get`, `conditional-order-history list\|get` | [pagination](references/output.md#pagination) |
 | How much they can buy or sell, commissions | `order-info buying-power`, `sellable-quantity`, `commissions` | [orders](references/orders.md#pre-order-checklist) |
 | Prices, order book, trades, price limits | `market-data prices`, `orderbook`, `trades`, `price-limit` | [price time](references/answering.md#price-time) |
-| A candle chart | `market-data-chart`, `market-indicator-chart <symbol>` | [candle charts](references/output.md#candle-charts) |
+| A stock chart or candle data | `market-data-chart` | [candle charts](references/output.md#candle-charts), including the default chart for “차트를 보여줘” |
+| An index or bond-yield candle chart | `market-indicator-chart <symbol>` | [candle charts](references/output.md#candle-charts) |
 | Stock details, warnings, all symbols of a market | `stock get`, `stock warnings <symbol>`, `stock-all` | [symbols](references/output.md#symbols) |
 | Investor, program, short, credit trading or lending of a KR stock | `stock-trading-trend <operation> <symbol>` | [pagination](references/output.md#pagination) |
 | Exchange rates, market open days | `market-info exchange-rate`, `kr-calendar`, `us-calendar` | [USD with KRW](references/answering.md#usd-with-krw) |

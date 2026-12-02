@@ -61,7 +61,7 @@ afterEach(() => {
 });
 
 function render(input: unknown, args: string[] = []): Summary {
-  const out = execFileSync(process.execPath, [SCRIPT, '--no-png', '--out', join(dir, 'chart'), ...args], {
+  const out = execFileSync(process.execPath, [SCRIPT, '--out', join(dir, 'chart'), ...args], {
     input: JSON.stringify(input),
     encoding: 'utf8',
   });
@@ -115,7 +115,7 @@ describe('render-chart.mjs', () => {
     const b = join(dir, 'b.json');
     execFileSync('sh', ['-c', `cat > "${a}"`], { input: JSON.stringify(newer) });
     execFileSync('sh', ['-c', `cat > "${b}"`], { input: JSON.stringify(older) });
-    const out = execFileSync(process.execPath, [SCRIPT, a, b, '--no-png', '--out', join(dir, 'merged')], { encoding: 'utf8' });
+    const out = execFileSync(process.execPath, [SCRIPT, a, b, '--out', join(dir, 'merged')], { encoding: 'utf8' });
     const summary = JSON.parse(out) as Summary;
 
     expect(summary.counts.input).toBe(89);
@@ -145,7 +145,7 @@ describe('render-chart.mjs', () => {
 
   it('fails on invalid input', () => {
     const bad = candles(3);
-    const result = spawnSync(process.execPath, [SCRIPT, '--no-png', '--out', join(dir, 'bad')], {
+    const result = spawnSync(process.execPath, [SCRIPT, '--out', join(dir, 'bad')], {
       input: JSON.stringify({ candles: [{ ...bad[0], closePrice: 'abc' }] }),
       encoding: 'utf8',
     });
@@ -157,7 +157,7 @@ describe('render-chart.mjs', () => {
 
   it('rejects mixed currencies', () => {
     const list = candles(3);
-    const result = spawnSync(process.execPath, [SCRIPT, '--no-png', '--out', join(dir, 'mixed')], {
+    const result = spawnSync(process.execPath, [SCRIPT, '--out', join(dir, 'mixed')], {
       input: JSON.stringify({ candles: list.map((c, i) => (i === 0 ? { ...c, currency: 'KRW' } : c)) }),
       encoding: 'utf8',
     });

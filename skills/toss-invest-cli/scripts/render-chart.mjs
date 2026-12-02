@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Renders `market-data-chart` / `market-indicator-chart` JSON as a candle chart:
 // candles, 5/20/60-candle simple moving averages and a volume panel.
-// Writes <base>.svg, <base>.html and, when a rasterizer is available, <base>.png,
+// Writes <base>.svg and <base>.html and, only with --png, tries <base>.png,
 // then prints a JSON summary on stdout. Never opens a browser window.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -21,7 +21,7 @@ Options:
   --lang <ko|en>    Labels and units (default: ko)
   --interval <1m|1d>  Candle interval (default: inferred from timestamps)
   --out <base>      Output path without extension (default: a temp directory)
-  --no-png          Do not try to make a PNG
+  --png             Also try to make a PNG (may launch headless Chrome)
   -h, --help        Show this help`;
 
 const MA_PERIODS = [5, 20, 60];
@@ -87,7 +87,7 @@ function main() {
         lang: { type: 'string' },
         interval: { type: 'string' },
         out: { type: 'string' },
-        'no-png': { type: 'boolean' },
+        png: { type: 'boolean' },
         help: { type: 'boolean', short: 'h' },
       },
     });
@@ -133,10 +133,10 @@ function main() {
   writeFileSync(htmlPath, renderHtml(chart));
 
   let rasterizer = null;
-  if (values['no-png'] !== true) {
+  if (values.png === true) {
     rasterizer = rasterize(svgPath, pngPath);
     if (rasterizer === null) {
-      chart.warnings.push('No PNG: no rasterizer worked (Chrome, rsvg-convert, ImageMagick, qlmanage). Open the HTML instead.');
+      chart.warnings.push('No PNG: no rasterizer worked (Chrome, rsvg-convert, ImageMagick, qlmanage). Use the HTML instead.');
     }
   }
 

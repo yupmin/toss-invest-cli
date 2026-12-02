@@ -37,4 +37,5 @@ Thumbs.db
 # Codex
 .codex/
 !.codex/config.toml
-.agents/
+.agents/*
+!.agents/skills/

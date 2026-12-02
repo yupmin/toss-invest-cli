@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="__LANG__">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+  :root {
+    --bg: #fcfcfb;
+    --tip-bg: rgba(255, 255, 255, 0.97);
+    --tip-fg: #212529;
+    --tip-muted: #6c757d;
+    --tip-border: #dee2e6;
+    --up: #e03131;
+    --down: #1c7ed6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151515;
+      --tip-bg: rgba(33, 33, 33, 0.97);
+      --tip-fg: #f1f3f5;
+      --tip-muted: #909296;
+      --tip-border: #3a3a3a;
+    }
+  }
+  body { margin: 0; background: var(--bg); }
+  main { position: relative; max-width: 1000px; margin: 0 auto; padding: 16px; }
+  svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
+  #tip {
+    position: absolute;
+    min-width: 168px;
+    padding: 8px 10px;
+    border: 1px solid var(--tip-border);
+    border-radius: 6px;
+    background: var(--tip-bg);
+    color: var(--tip-fg);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+    font: 12px/1.5 -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', 'Segoe UI', sans-serif;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+    z-index: 1;
+  }
+  #tip[hidden] { display: none; }
+  #tip .when { font-weight: 600; margin-bottom: 4px; }
+  #tip .row { display: flex; justify-content: space-between; gap: 16px; }
+  #tip .label { color: var(--tip-muted); display: flex; align-items: center; gap: 6px; }
+  #tip .swatch { width: 10px; height: 2px; border-radius: 1px; }
+  #tip .sep { height: 1px; margin: 4px 0; background: var(--tip-border); }
+  #tip .up { color: var(--up); }
+  #tip .down { color: var(--down); }
+</style>
+</head>
+<body>
+<main>
+__SVG__
+<div id="tip" role="status" hidden></div>
+</main>
+<script type="application/json" id="chart-tips">__TIPS__</script>
+<script>
+(() => {
+  const tips = JSON.parse(document.getElementById('chart-tips').textContent);
+  const main = document.querySelector('main');
+  const svg = main.querySelector('svg');
+  const tip = document.getElementById('tip');
+  const cross = document.getElementById('crosshair');
+  let current = -1;
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function fill(i) {
+    const data = tips[i];
+    tip.replaceChildren(el('div', 'when', data.when));
+    data.items.forEach((item, k) => {
+      if (k === 4 || k === 6) tip.append(el('div', 'sep'));
+      const row = el('div', 'row');
+      const label = el('span', 'label');
+      if (item.color) {
+        const swatch = el('span', 'swatch');
+        swatch.style.background = item.color;
+        label.append(swatch);
+      }
+      label.append(item.label);
+      let cls = 'value';
+      if (item.dir > 0) cls += ' up';
+      if (item.dir < 0) cls += ' down';
+      row.append(label, el('span', cls, item.value));
+      tip.append(row);
+    });
+  }
+
+  function show(target, clientX, clientY) {
+    const i = Number(target.dataset.i);
+    if (i !== current) {
+      current = i;
+      fill(i);
+      cross.setAttribute('x1', target.dataset.x);
+      cross.setAttribute('x2', target.dataset.x);
+      cross.setAttribute('visibility', 'visible');
+    }
+    tip.hidden = false;
+    const box = main.getBoundingClientRect();
+    const gap = 14;
+    let left = clientX - box.left + gap;
+    if (left + tip.offsetWidth > box.width - 4) left = clientX - box.left - gap - tip.offsetWidth;
+    let top = clientY - box.top + gap;
+    if (top + tip.offsetHeight > box.height - 4) top = clientY - box.top - gap - tip.offsetHeight;
+    tip.style.left = `${Math.max(4, left)}px`;
+    tip.style.top = `${Math.max(4, top)}px`;
+  }
+
+  function hide() {
+    current = -1;
+    tip.hidden = true;
+    cross.setAttribute('visibility', 'hidden');
+  }
+
+  svg.addEventListener('pointermove', (event) => {
+    const target = event.target.closest('[data-i]');
+    if (target) show(target, event.clientX, event.clientY);
+    else hide();
+  });
+  svg.addEventListener('pointerdown', (event) => {
+    const target = event.target.closest('[data-i]');
+    if (target) show(target, event.clientX, event.clientY);
+  });
+  svg.addEventListener('pointerleave', hide);
+})();
+</script>
+</body>
+</html>

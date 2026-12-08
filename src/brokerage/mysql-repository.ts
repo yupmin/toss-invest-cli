@@ -1,10 +1,7 @@
 import { PrismaMariaDb } from '@prisma/adapter-mariadb';
 import { DATABASE_MYSQL_CONNECTION_TIMEZONE } from '../database/db-timezone.js';
 import type { MysqlConfig } from '../database/config.js';
-import {
-  legacyBookmarkMigration,
-  MYSQL_LEGACY_BOOKMARK_MIGRATION,
-} from '../database/migrate-legacy-bookmarks.js';
+import { legacyBookmarkMigration } from '../database/migrate-legacy-bookmarks.js';
 import {
   columnConstraints,
   CURRENCY_LITERALS,
@@ -14,8 +11,8 @@ import {
   type TableSpec,
 } from '../database/schema.js';
 import { PrismaClient as MysqlClient } from '../generated/mysql/client.js';
-import { prismaRepository, type AccountClient } from './prisma-repository.js';
-import type { AccountRepository } from './repository.js';
+import { prismaRepository, type BrokerageClient } from './prisma-repository.js';
+import type { BrokerageRepository } from './repository.js';
 
 const TYPES: Record<
   ColumnSpec['kind'],
@@ -74,7 +71,7 @@ interface ColumnRow {
   default: string | null;
 }
 
-export async function openMysqlRepository(config: MysqlConfig): Promise<AccountRepository> {
+export async function openMysqlRepository(config: MysqlConfig): Promise<BrokerageRepository> {
   const { createConnection } = await import('mariadb');
   const options = {
     host: config.host,
@@ -107,7 +104,7 @@ export async function openMysqlRepository(config: MysqlConfig): Promise<AccountR
     }
   }
   const mysql = new MysqlClient({ adapter: new PrismaMariaDb(settings) });
-  const db = mysql as unknown as AccountClient;
+  const db = mysql as unknown as BrokerageClient;
   const columns = async (table: string) =>
     (
       await mysql.$queryRawUnsafe<ColumnRow[]>(
@@ -130,10 +127,7 @@ export async function openMysqlRepository(config: MysqlConfig): Promise<AccountR
       await mysql.$executeRawUnsafe(createStatement(table));
     },
     migrateLegacyBookmarkTables: async () => {
-      const statements = await legacyBookmarkMigration(columns, {
-        sqlite: [],
-        mysql: MYSQL_LEGACY_BOOKMARK_MIGRATION,
-      });
+      const statements = await legacyBookmarkMigration(columns, 'mysql');
       for (const statement of statements) {
         await mysql.$executeRawUnsafe(statement);
       }

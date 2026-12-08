@@ -34,7 +34,7 @@ const timestamps: readonly ColumnSpec[] = [
 /** In creation order: a table comes after the tables it references. */
 const TABLES: readonly TableSpec[] = [
   {
-    name: 'accounts',
+    name: 'brokerages',
     columns: [
       { name: 'id', kind: 'id' },
       { name: 'key', kind: 'string', length: KEY_MAX_LENGTH },
@@ -48,19 +48,19 @@ const TABLES: readonly TableSpec[] = [
     indexes: [],
   },
   {
-    name: 'account_items',
+    name: 'brokerage_items',
     columns: [
       { name: 'id', kind: 'id' },
-      { name: 'account_id', kind: 'reference' },
+      { name: 'brokerage_id', kind: 'reference' },
       { name: 'symbol', kind: 'string', length: SYMBOL_MAX_LENGTH },
       { name: 'quantity', kind: 'float', default: 0 },
       { name: 'currency', kind: 'currency', default: 'USD' satisfies Currency },
       { name: 'average_cost', kind: 'float', default: 0 },
       ...timestamps,
     ],
-    unique: [['account_id', 'symbol']],
-    references: [{ column: 'account_id', table: 'accounts' }],
-    indexes: [{ name: 'account_items_symbol', columns: ['symbol'] }],
+    unique: [['brokerage_id', 'symbol']],
+    references: [{ column: 'brokerage_id', table: 'brokerages' }],
+    indexes: [{ name: 'brokerage_items_symbol', columns: ['symbol'] }],
   },
   {
     name: 'bookmark_symbols',
@@ -157,7 +157,7 @@ export interface SchemaDriver {
   columns: (table: string) => Promise<ActualColumn[]>;
   /** Creates `table` with its constraints and indexes, all or nothing. */
   create: (table: TableSpec) => Promise<void>;
-  /** Renames legacy `bookmarks` / `bookmark_items` to `accounts` / `account_items` when needed. */
+  /** Renames legacy portfolio tables to `brokerages` / `brokerage_items` when needed. */
   migrateLegacyBookmarkTables?: () => Promise<void>;
 }
 

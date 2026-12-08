@@ -5,7 +5,7 @@ import { parseEnv } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   ENV_KEYS,
-  loadAccountOutputTimeZone,
+  loadBrokerageOutputTimeZone,
   loadReadOnly,
   loadTimeZone,
   maskSecret,
@@ -140,25 +140,25 @@ describe('loadTimeZone', () => {
   });
 });
 
-describe('loadAccountOutputTimeZone', () => {
+describe('loadBrokerageOutputTimeZone', () => {
   afterEach(() => {
     Reflect.deleteProperty(process.env, ENV_KEYS.timeZone);
   });
 
   it('returns undefined when TOSS_INVEST_TIMEZONE is unset', () => {
-    expect(loadAccountOutputTimeZone(dir)).toBeUndefined();
+    expect(loadBrokerageOutputTimeZone(dir)).toBeUndefined();
   });
 
   it('returns the IANA zone when set', () => {
     writeEnv(dir, { TOSS_INVEST_TIMEZONE: 'America/New_York' });
 
-    expect(loadAccountOutputTimeZone(dir)).toBe('America/New_York');
+    expect(loadBrokerageOutputTimeZone(dir)).toBe('America/New_York');
   });
 
   it('rejects a name that is not an IANA zone', () => {
     writeEnv(dir, { TOSS_INVEST_TIMEZONE: 'Mars/Olympus' });
 
-    expect(() => loadAccountOutputTimeZone(dir)).toThrow(
+    expect(() => loadBrokerageOutputTimeZone(dir)).toThrow(
       "TOSS_INVEST_TIMEZONE is not an IANA time zone: 'Mars/Olympus'",
     );
   });

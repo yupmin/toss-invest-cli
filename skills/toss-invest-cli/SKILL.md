@@ -33,11 +33,11 @@ Run `toss-invest-cli --version` once. This skill was written for the CLI version
 
 Commands are named after the API's rate-limit groups: `toss-invest-cli <group> [operation] [args] [options]`. Path parameters are positional arguments (`order cancel <orderId>`, `sector get <sectorId>`, `stock warnings <symbol>`). When the CLI version matches this skill, use complete examples in the relevant reference and reuse help already checked in this conversation. Read `--help` when the needed options or values are not established, the CLI version differs, or a command rejects an option; never guess them. Batch independent help lookups and read-only checks when useful.
 
-Trading commands take `-a, --account <seq>` (brokerage account); without it the CLI uses `TOSS_INVEST_DEFAULT_ACCOUNT`, and with neither it stops with an error and a hint. Get the `accountSeq` from `brokerage`.
+Trading commands take `-a, --account <seq>`; without it the CLI uses `TOSS_INVEST_DEFAULT_ACCOUNT`, and with neither it stops with an error and a hint. Get the `accountSeq` from `account`.
 
 | The user asks about | Command | Read before answering |
 | --- | --- | --- |
-| Their brokerage accounts | `brokerage` | [answering](references/answering.md) |
+| Their accounts | `account` | [answering](references/answering.md) |
 | Holdings, valuation, profit and loss | `asset` | [holdings scope](references/answering.md#holdings-summary-vs-items) |
 | Deposits, withdrawals, trades, dividends | `transaction` | [pagination](references/output.md#pagination), [transaction rows](references/answering.md#transaction-rows) |
 | Orders placed, filled or pending | `order-history list\|get`, `conditional-order-history list\|get` | [pagination](references/output.md#pagination) |
@@ -52,14 +52,14 @@ Trading commands take `-a, --account <seq>` (brokerage account); without it the 
 | A conditional order (trigger price, OCO, OTO) | `conditional-order create\|modify\|cancel` | [orders](references/orders.md) and [conditional orders](references/conditional-orders.md) (always) |
 | A table or CSV of the data | any read with `--format` | [output formats](references/output.md#formats) |
 | Setup, credentials, token, errors, API version | `config`, `auth`, `check-version` | [setup](references/setup.md) |
-| Local portfolios (named lists with quantity, currency, average cost, deposit) | `account list\|show`, `store`, `update`, `destroy`, `attach-item`, `update-item`, `detach-item`; `config database` | [accounts](references/accounts.md) |
+| Local portfolios (named lists with quantity, currency, average cost, deposit) | `brokerage list\|show`, `store`, `update`, `destroy`, `attach-item`, `update-item`, `detach-item`; `config database` | [brokerages](references/brokerages.md) |
 | Saved symbol list (bookmark) | `bookmark list`, `add`, `remove`; `config database` | [bookmarks](references/bookmarks.md) |
 
 Commands take symbols, not company names: see [symbols](references/output.md#symbols).
 
-### Local accounts
+### Local brokerages
 
-`account` keeps named local portfolios (deposit, per-symbol quantity/currency/average cost) in the configured database ([accounts](references/accounts.md)). Users often refer to one by **name**; run `account list`, match `name`, use `key`. For prices on its stocks, `account show <key>` then `market-data prices --symbols ...`. Ask before `config database generate`. Change only when the user asks; `destroy` needs `--yes` after confirmation.
+`brokerage` keeps named local portfolios (deposit, per-symbol quantity/currency/average cost) in the configured database ([brokerages](references/brokerages.md)). Users often refer to one by **name**; run `brokerage list`, match `name`, use `key`. For prices on its stocks, `brokerage show <key>` then `market-data prices --symbols ...`. Ask before `config database generate`. Change only when the user asks; `destroy` needs `--yes` after confirmation.
 
 ### Bookmarks
 

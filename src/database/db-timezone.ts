@@ -6,9 +6,9 @@
  * `Date`, which is what `timezone: 'Z'` did on mysql2 and mariadb.
  *
  * This is not `TOSS_INVEST_TIMEZONE` (ADR 0005). That setting affects output only: API commands
- * and `account show` when it is set (`loadAccountOutputTimeZone`). Storage and the driver stay
+ * and `brokerage show` when it is set (`loadBrokerageOutputTimeZone`). Storage and the driver stay
  * UTC. Pointing the MySQL driver at an IANA zone would reinterpret existing UTC rows and break
- * parity with SQLite and with data written under main. When the display zone is unset, `account
+ * parity with SQLite and with data written under main. When the display zone is unset, `brokerage
  * show` leaves repository timestamps as `...Z`.
  */
 export const DATABASE_MYSQL_CONNECTION_TIMEZONE = 'Z' as const;

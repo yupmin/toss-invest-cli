@@ -13,33 +13,33 @@ enum Currency {
   KRW
 }
 
-model Account {
-  id        BigInt        @id @default(autoincrement()) @db.UnsignedBigInt
-  key       String        @unique @db.VarChar(64)
-  name      String        @db.VarChar(255)
-  deposit   Float         @default(0) @db.Double
-  currency  Currency      @default(USD)
-  createdAt DateTime      @map("created_at") @db.DateTime(3)
-  updatedAt DateTime      @map("updated_at") @db.DateTime(3)
-  items     AccountItem[]
+model Brokerage {
+  id        BigInt          @id @default(autoincrement()) @db.UnsignedBigInt
+  key       String          @unique @db.VarChar(64)
+  name      String          @db.VarChar(255)
+  deposit   Float           @default(0) @db.Double
+  currency  Currency        @default(USD)
+  createdAt DateTime        @map("created_at") @db.DateTime(3)
+  updatedAt DateTime        @map("updated_at") @db.DateTime(3)
+  items     BrokerageItem[]
 
-  @@map("accounts")
+  @@map("brokerages")
 }
 
-model AccountItem {
-  id          BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
-  accountId   BigInt   @map("account_id") @db.UnsignedBigInt
-  symbol      String   @db.VarChar(32)
-  quantity    Float    @default(0) @db.Double
-  currency    Currency @default(USD)
-  averageCost Float    @default(0) @map("average_cost") @db.Double
-  createdAt   DateTime @map("created_at") @db.DateTime(3)
-  updatedAt   DateTime @map("updated_at") @db.DateTime(3)
-  account     Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+model BrokerageItem {
+  id          BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  brokerageId BigInt    @map("brokerage_id") @db.UnsignedBigInt
+  symbol      String    @db.VarChar(32)
+  quantity    Float     @default(0) @db.Double
+  currency    Currency  @default(USD)
+  averageCost Float     @default(0) @map("average_cost") @db.Double
+  createdAt   DateTime  @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime  @map("updated_at") @db.DateTime(3)
+  brokerage   Brokerage @relation(fields: [brokerageId], references: [id], onDelete: Cascade)
 
-  @@unique([accountId, symbol])
-  @@index([symbol], map: "account_items_symbol")
-  @@map("account_items")
+  @@unique([brokerageId, symbol])
+  @@index([symbol], map: "brokerage_items_symbol")
+  @@map("brokerage_items")
 }
 
 model BookmarkSymbol {

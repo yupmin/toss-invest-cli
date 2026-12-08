@@ -4,10 +4,10 @@ import { KEY_MAX_LENGTH, TABLES_MISSING, type Currency, type TableReport } from 
 export type { Currency } from '../database/schema.js';
 
 /** Letters, digits, `_` and `-`, at most `KEY_MAX_LENGTH` characters. */
-export const ACCOUNT_KEY = new RegExp(`^[A-Za-z0-9_-]{1,${String(KEY_MAX_LENGTH)}}$`);
+export const BROKERAGE_KEY = new RegExp(`^[A-Za-z0-9_-]{1,${String(KEY_MAX_LENGTH)}}$`);
 
 /** A stored stock code: upper-case letters, digits, `.` and `-` (e.g. 005930, AAPL, BRK.B). */
-export const ACCOUNT_ITEM = /^[A-Z0-9.-]+$/;
+export const BROKERAGE_ITEM = /^[A-Z0-9.-]+$/;
 
 /** Item fields a command sets. A field left out keeps its value, or takes the column default (0, 0, USD) on insert. */
 export interface ItemFields {
@@ -16,7 +16,7 @@ export interface ItemFields {
   averageCost?: number;
 }
 
-export interface AccountItem {
+export interface BrokerageHolding {
   symbol: string;
   quantity: number;
   currency: Currency;
@@ -25,7 +25,7 @@ export interface AccountItem {
   updatedAt: string;
 }
 
-export interface LocalAccount {
+export interface LocalBrokerage {
   key: string;
   name: string;
   deposit: number;
@@ -33,40 +33,40 @@ export interface LocalAccount {
   createdAt: string;
   updatedAt: string;
   /** In the order they were added. */
-  items: AccountItem[];
+  items: BrokerageHolding[];
 }
 
-export interface AccountSummary {
+export interface BrokerageSummary {
   key: string;
   name: string;
   itemCount: number;
 }
 
 /** Account fields a command sets. A field left out keeps its value. */
-export interface AccountFields {
+export interface BrokerageFields {
   name?: string;
   deposit?: number;
   currency?: Currency;
 }
 
-export interface AccountChanges extends AccountFields {
+export interface BrokerageChanges extends BrokerageFields {
   /** The new set of symbols. Symbols that stay keep their fields. */
   items?: string[];
 }
 
 /**
  * Local account storage. Every write that touches more than one row is one
- * transaction. Writes to a missing key fail with `Account <key> does not exist`.
+ * transaction. Writes to a missing key fail with `Brokerage <key> does not exist`.
  */
-export interface AccountRepository {
+export interface BrokerageRepository {
   /** Creates the missing tables and reports column mismatches in existing ones. */
   generateSchema: () => Promise<TableReport[]>;
   /** All accounts, sorted by key. */
-  list: () => Promise<AccountSummary[]>;
-  find: (key: string) => Promise<LocalAccount | undefined>;
-  /** Fails with `Account <key> already exists` when the key is taken. */
+  list: () => Promise<BrokerageSummary[]>;
+  find: (key: string) => Promise<LocalBrokerage | undefined>;
+  /** Fails with `Brokerage <key> already exists` when the key is taken. */
   create: (key: string, name: string, symbols: readonly string[]) => Promise<void>;
-  update: (key: string, changes: AccountChanges) => Promise<void>;
+  update: (key: string, changes: BrokerageChanges) => Promise<void>;
   destroy: (key: string) => Promise<void>;
   /** Adds symbols that are not in the account yet. */
   attachItems: (key: string, symbols: readonly string[], fields: ItemFields) => Promise<void>;
@@ -76,12 +76,12 @@ export interface AccountRepository {
   close: () => Promise<void>;
 }
 
-export function accountMissing(key: string): Error {
-  return new Error(`Account ${key} does not exist`);
+export function brokerageMissing(key: string): Error {
+  return new Error(`Brokerage ${key} does not exist`);
 }
 
-export function accountExists(key: string): Error {
-  return new Error(`Account ${key} already exists`);
+export function brokerageExists(key: string): Error {
+  return new Error(`Brokerage ${key} already exists`);
 }
 
 /** The symbols `next` adds to `current` and the ones it drops, each in its list's order. */
@@ -101,7 +101,7 @@ function isMissingTable(error: unknown): boolean {
 }
 
 /** Every method of `repository`, with a missing-table error turned into `TABLES_MISSING`. */
-function translateMissingTable(repository: AccountRepository): AccountRepository {
+function translateMissingTable(repository: BrokerageRepository): BrokerageRepository {
   const methods = Object.entries(repository) as [string, (...args: never[]) => Promise<unknown>][];
   return Object.fromEntries(
     methods.map(([name, method]) => [
@@ -114,14 +114,14 @@ function translateMissingTable(repository: AccountRepository): AccountRepository
         }
       },
     ]),
-  ) as unknown as AccountRepository;
+  ) as unknown as BrokerageRepository;
 }
 
 /** With `create`, a missing SQLite file is created; otherwise only an existing one is opened. */
-export async function openAccountRepository(
+export async function openBrokerageRepository(
   config: DatabaseConfig,
   { create = false }: { create?: boolean } = {},
-): Promise<AccountRepository> {
+): Promise<BrokerageRepository> {
   if (config.kind === 'sqlite') {
     if (create) {
       createSqliteFile(config);
@@ -134,9 +134,9 @@ export async function openAccountRepository(
 }
 
 /** Opens the repository with `open`, runs `work`, and always closes it. */
-export async function withAccountRepository<T>(
-  open: () => Promise<AccountRepository>,
-  work: (repository: AccountRepository) => Promise<T>,
+export async function withBrokerageRepository<T>(
+  open: () => Promise<BrokerageRepository>,
+  work: (repository: BrokerageRepository) => Promise<T>,
 ): Promise<T> {
   const repository = await open();
   try {

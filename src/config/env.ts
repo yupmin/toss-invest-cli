@@ -26,7 +26,7 @@ type Check = (value: string) => true | string;
 export const SETTINGS = {
   'default-account': {
     key: ENV_KEYS.defaultAccount,
-    check: (value) => /^[1-9]\d*$/.test(value) || 'must be a positive integer (accountSeq from `brokerage`)',
+    check: (value) => /^[1-9]\d*$/.test(value) || 'must be a positive integer (accountSeq from `account`)',
   },
   'read-only': {
     key: ENV_KEYS.readOnly,
@@ -163,10 +163,10 @@ export function loadTimeZone(dir: string): string {
 }
 
 /**
- * Zone for local account `show` output. When `TOSS_INVEST_TIMEZONE` is unset, returns `undefined` so
+ * Zone for local brokerage `show` output. When `TOSS_INVEST_TIMEZONE` is unset, returns `undefined` so
  * timestamps stay as stored UTC (`...Z`). When set, returns that IANA zone (same key as API output).
  */
-export function loadAccountOutputTimeZone(dir: string): string | undefined {
+export function loadBrokerageOutputTimeZone(dir: string): string | undefined {
   loadEnvFile(dir);
   const value = process.env[ENV_KEYS.timeZone];
   if (value === undefined || value === '') {

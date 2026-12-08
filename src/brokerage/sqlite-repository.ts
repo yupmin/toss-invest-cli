@@ -10,13 +10,10 @@ import {
   type ColumnTypes,
   type TableSpec,
 } from '../database/schema.js';
-import {
-  legacyBookmarkMigration,
-  SQLITE_LEGACY_BOOKMARK_MIGRATION,
-} from '../database/migrate-legacy-bookmarks.js';
+import { legacyBookmarkMigration } from '../database/migrate-legacy-bookmarks.js';
 import { PrismaClient } from '../generated/sqlite/client.js';
 import { prismaRepository } from './prisma-repository.js';
-import type { AccountRepository } from './repository.js';
+import type { BrokerageRepository } from './repository.js';
 
 const TYPES: Record<ColumnSpec['kind'], { type: string; constraint?: (column: string) => string }> = {
   id: { type: 'INTEGER', constraint: () => 'PRIMARY KEY AUTOINCREMENT' },
@@ -81,7 +78,7 @@ interface TableInfoRow {
   dflt_value: string | null;
 }
 
-export function openSqliteRepository(config: SqliteConfig): AccountRepository {
+export function openSqliteRepository(config: SqliteConfig): BrokerageRepository {
   if (!existsSync(config.path)) {
     throw new Error(TABLES_MISSING);
   }
@@ -105,10 +102,7 @@ export function openSqliteRepository(config: SqliteConfig): AccountRepository {
       await db.$transaction(createStatements(table).map((statement) => db.$executeRawUnsafe(statement)));
     },
     migrateLegacyBookmarkTables: async () => {
-      const statements = await legacyBookmarkMigration(columns, {
-        sqlite: SQLITE_LEGACY_BOOKMARK_MIGRATION,
-        mysql: [],
-      });
+      const statements = await legacyBookmarkMigration(columns, 'sqlite');
       for (const statement of statements) {
         await db.$executeRawUnsafe(statement);
       }

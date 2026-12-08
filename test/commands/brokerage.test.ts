@@ -4,9 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CommanderError } from 'commander';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { openAccountRepository, withAccountRepository } from '../../src/account/repository.js';
-import { createAccountCommand } from '../../src/commands/account.js';
-import { loadAccountOutputTimeZone } from '../../src/config/env.js';
+import { openBrokerageRepository, withBrokerageRepository } from '../../src/brokerage/repository.js';
+import { createBrokerageCommand } from '../../src/commands/brokerage.js';
+import { loadBrokerageOutputTimeZone } from '../../src/config/env.js';
 import { createSqliteFile, type DatabaseConfig } from '../../src/database/config.js';
 import { formatIso } from '../../src/time/timezone.js';
 import { fakeHttp, json } from '../support/fake-http.js';
@@ -17,14 +17,14 @@ let database: DatabaseConfig;
 let hasCredentials: boolean;
 
 async function generate(): Promise<void> {
-  await withAccountRepository(
-    () => openAccountRepository(database, { create: true }),
+  await withBrokerageRepository(
+    () => openBrokerageRepository(database, { create: true }),
     (repository) => repository.generateSchema(),
   );
 }
 
 beforeEach(async () => {
-  dir = await mkdtemp(join(tmpdir(), 'toss-account-'));
+  dir = await mkdtemp(join(tmpdir(), 'toss-brokerage-'));
   // The CLI creates it before every command; the token cache lives there.
   await mkdir(join(dir, '.state-dir'));
   database = { kind: 'sqlite', path: join(dir, 'accounts.sqlite') };
@@ -60,7 +60,7 @@ const http = fakeHttp((request) => {
 async function run(args: string[], isTTY = false) {
   const log = vi.spyOn(console, 'log').mockClear().mockImplementation(() => undefined);
   const warn = vi.spyOn(console, 'warn').mockClear().mockImplementation(() => undefined);
-  const command = createAccountCommand({
+  const command = createBrokerageCommand({
     isTTY: () => isTTY,
     context: () => {
       if (!hasCredentials) {
@@ -73,8 +73,8 @@ async function run(args: string[], isTTY = false) {
         http: http.deps,
       };
     },
-    openRepository: () => openAccountRepository(database),
-    accountOutputTimeZone: () => loadAccountOutputTimeZone(dir),
+    openRepository: () => openBrokerageRepository(database),
+    brokerageOutputTimeZone: () => loadBrokerageOutputTimeZone(dir),
   });
   for (const each of [command, ...command.commands]) {
     each.exitOverride().configureOutput({ writeErr: () => undefined });
@@ -110,24 +110,24 @@ async function content(key: string) {
   return { name, items: items.map((item) => item.symbol) };
 }
 
-describe('account store and destroy', () => {
-  it('creates an empty account and deletes it', async () => {
+describe('brokerage store and destroy', () => {
+  it('creates an empty brokerage and deletes it', async () => {
     const stored = await run(['store', 'tech', '--name', 'Tech stocks']);
 
-    expect(stored.out).toEqual(['Created account tech (Tech stocks)']);
+    expect(stored.out).toEqual(['Created brokerage tech (Tech stocks)']);
     expect(await content('tech')).toEqual({ name: 'Tech stocks', items: [] });
 
     const destroyed = await run(['destroy', 'tech', '--yes']);
 
-    expect(destroyed.out).toEqual(['Deleted account tech']);
-    await expect(run(['show', 'tech'])).rejects.toThrow('Account tech does not exist');
+    expect(destroyed.out).toEqual(['Deleted brokerage tech']);
+    await expect(run(['show', 'tech'])).rejects.toThrow('Brokerage tech does not exist');
   });
 
-  it('creates a account with --items after checking every code', async () => {
+  it('creates a brokerage with --items after checking every code', async () => {
     const stored = await run(['store', 'tech', '--name', 'Tech', '--items', 'aapl, 005930,AAPL']);
 
     expect(stockLookups).toEqual(['AAPL,005930']);
-    expect(stored.out).toEqual(['Created account tech (Tech)', 'Account tech items: [AAPL, 005930]']);
+    expect(stored.out).toEqual(['Created brokerage tech (Tech)', 'Brokerage tech items: [AAPL, 005930]']);
     expect(await content('tech')).toEqual({ name: 'Tech', items: ['AAPL', '005930'] });
   });
 
@@ -143,7 +143,7 @@ describe('account store and destroy', () => {
 
   it('store --items fails and creates nothing when a code is not a stock code', async () => {
     await expect(run(['store', 'tech', '--items', '005930,ZZZZ'])).rejects.toThrow(
-      'Not stock codes: ZZZZ. Account tech was not created.',
+      'Not stock codes: ZZZZ. Brokerage tech was not created.',
     );
     expect((await run(['list'])).out).toEqual(['[]']);
   });
@@ -154,7 +154,7 @@ describe('account store and destroy', () => {
     stockLookups = [];
 
     await expect(run(['store', 'tech', '--name', 'Other', '--items', 'AAPL'])).rejects.toThrow(
-      'Account tech already exists',
+      'Brokerage tech already exists',
     );
     expect(stockLookups).toEqual([]);
     expect(await content('tech')).toEqual({ name: 'Tech', items: ['005930'] });
@@ -166,7 +166,7 @@ describe('account store and destroy', () => {
 
     const updated = await run(['update', 'tech', '--name', ' Big tech ']);
 
-    expect(updated.out).toEqual(['Updated account tech name to "Big tech"']);
+    expect(updated.out).toEqual(['Updated brokerage tech name to "Big tech"']);
     expect(await content('tech')).toEqual({ name: 'Big tech', items: ['005930', 'AAPL'] });
 
     await run(['update', 'tech', '--name', '']);
@@ -179,7 +179,7 @@ describe('account store and destroy', () => {
 
     const updated = await run(['update', 'tech', '--items', 'TSLA, 000660,TSLA,']);
 
-    expect(updated.out).toEqual(['Updated account tech items to [TSLA, 000660]']);
+    expect(updated.out).toEqual(['Updated brokerage tech items to [TSLA, 000660]']);
     expect(await content('tech')).toEqual({ name: 'Tech', items: ['TSLA', '000660'] });
 
     await run(['update', 'tech', '--name', 'Mixed', '--items', 'NVDA']);
@@ -208,7 +208,7 @@ describe('account store and destroy', () => {
     const updated = await run(['update', 'tech', '--items', 'aapl,AAPL,tsla']);
 
     expect(stockLookups).toEqual(['AAPL,TSLA']);
-    expect(updated.out).toEqual(['Updated account tech items to [AAPL, TSLA]']);
+    expect(updated.out).toEqual(['Updated brokerage tech items to [AAPL, TSLA]']);
     expect(await content('tech')).toEqual({ name: 'Tech', items: ['AAPL', 'TSLA'] });
   });
 
@@ -219,7 +219,7 @@ describe('account store and destroy', () => {
 
     await expect(
       run(['update', 'tech', '--name', 'New', '--items', '삼성전자,005930,ZZZZ']),
-    ).rejects.toThrow('Not stock codes: 삼성전자, ZZZZ. Account tech was not changed.');
+    ).rejects.toThrow('Not stock codes: 삼성전자, ZZZZ. Brokerage tech was not changed.');
     expect(stockLookups).toEqual(['005930,ZZZZ']);
     expect(await content('tech')).toEqual({ name: 'Tech', items: ['005930'] });
   });
@@ -231,7 +231,7 @@ describe('account store and destroy', () => {
       'give --name, --items, --deposit, --currency or several.',
     );
     await expect(run(['update', 'nope', '--name', 'X'])).rejects.toThrow(
-      'Account nope does not exist',
+      'Brokerage nope does not exist',
     );
     expect(await content('tech')).toEqual({ name: 'Tech', items: [] });
   });
@@ -244,8 +244,8 @@ describe('account store and destroy', () => {
     const updated = await run(['update', 'tech', '--deposit', '1500.5', '--currency', 'KRW']);
 
     expect(updated.out).toEqual([
-      'Updated account tech deposit to 1500.5',
-      'Updated account tech currency to KRW',
+      'Updated brokerage tech deposit to 1500.5',
+      'Updated brokerage tech currency to KRW',
     ]);
     const after = await show('tech');
     expect([after.name, after.deposit, after.currency]).toEqual(['Tech', 1500.5, 'KRW']);
@@ -261,7 +261,7 @@ describe('account store and destroy', () => {
   it('stores an empty name when --name is omitted', async () => {
     const stored = await run(['store', 'tech']);
 
-    expect(stored.out).toEqual(['Created account tech']);
+    expect(stored.out).toEqual(['Created brokerage tech']);
     expect(await content('tech')).toEqual({ name: '', items: [] });
   });
 
@@ -274,12 +274,12 @@ describe('account store and destroy', () => {
     await run(['attach-item', 'tech', 'AAPL']);
 
     await expect(run(['destroy', 'tech'])).rejects.toThrow(
-      'Deleting account tech cannot be undone. Run again with --yes to delete it.',
+      'Deleting brokerage tech cannot be undone. Run again with --yes to delete it.',
     );
     expect(await content('tech')).toEqual({ name: 'Tech', items: ['AAPL'] });
   });
 
-  it('destroys a account with its items, so the key can be reused empty', async () => {
+  it('destroys a brokerage with its items, so the key can be reused empty', async () => {
     await run(['store', 'tech', '--name', 'Tech', '--items', 'AAPL']);
 
     await run(['destroy', 'tech', '--yes']);
@@ -289,15 +289,15 @@ describe('account store and destroy', () => {
   });
 
   it('reports a missing key before asking for --yes', async () => {
-    await expect(run(['destroy', 'nope'])).rejects.toThrow('Account nope does not exist');
+    await expect(run(['destroy', 'nope'])).rejects.toThrow('Brokerage nope does not exist');
   });
 
   it('fails to destroy a missing key', async () => {
-    await expect(run(['destroy', 'nope', '--yes'])).rejects.toThrow('Account nope does not exist');
+    await expect(run(['destroy', 'nope', '--yes'])).rejects.toThrow('Brokerage nope does not exist');
   });
 });
 
-describe('account key validation', () => {
+describe('brokerage key validation', () => {
   it('rejects keys that are not 1 to 64 letters, digits, _ or -', async () => {
     for (const key of ['../x', 'a/b', 'a.b', '', 'with space', 'k'.repeat(65)]) {
       await expect(run(['store', key, '--name', 'X'])).rejects.toThrow(CommanderError);
@@ -312,7 +312,7 @@ describe('account key validation', () => {
   });
 });
 
-describe('account attach-item and detach-item', () => {
+describe('brokerage attach-item and detach-item', () => {
   beforeEach(async () => {
     await run(['store', 'tech', '--name', 'Tech']);
   });
@@ -322,12 +322,12 @@ describe('account attach-item and detach-item', () => {
     await run(['attach-item', 'tech', 'AAPL']);
     await run(['attach-item', 'tech', '000660']);
 
-    expect(attached.out).toEqual(['Added 005930 to account tech']);
+    expect(attached.out).toEqual(['Added 005930 to brokerage tech']);
     expect(await content('tech')).toEqual({ name: 'Tech', items: ['005930', 'AAPL', '000660'] });
 
     const detached = await run(['detach-item', 'tech', 'AAPL']);
 
-    expect(detached.out).toEqual(['Removed AAPL from account tech']);
+    expect(detached.out).toEqual(['Removed AAPL from brokerage tech']);
     expect(await content('tech')).toEqual({ name: 'Tech', items: ['005930', '000660'] });
   });
 
@@ -354,7 +354,7 @@ describe('account attach-item and detach-item', () => {
 
     const result = await run(['attach-item', 'tech', '005930', '--quantity', '9']);
 
-    expect(result).toEqual({ out: [], err: ['005930 is already in account tech'] });
+    expect(result).toEqual({ out: [], err: ['005930 is already in brokerage tech'] });
     expect((await show('tech')).items).toEqual([
       { symbol: '005930', quantity: 2, currency: 'USD', 'average-cost': 0 },
     ]);
@@ -365,7 +365,7 @@ describe('account attach-item and detach-item', () => {
 
     const result = await run(['detach-item', 'tech', 'AAPL']);
 
-    expect(result).toEqual({ out: [], err: ['AAPL is not in account tech'] });
+    expect(result).toEqual({ out: [], err: ['AAPL is not in brokerage tech'] });
     expect(await content('tech')).toEqual({ name: 'Tech', items: ['005930'] });
   });
 
@@ -382,8 +382,8 @@ describe('account attach-item and detach-item', () => {
     const result = await run(['attach-item', 'tech', '005930, AAPL,000660,005930,']);
 
     expect(result).toEqual({
-      out: ['Added 005930 to account tech', 'Added 000660 to account tech'],
-      err: ['AAPL is already in account tech'],
+      out: ['Added 005930 to brokerage tech', 'Added 000660 to brokerage tech'],
+      err: ['AAPL is already in brokerage tech'],
     });
     expect(await content('tech')).toEqual({ name: 'Tech', items: ['AAPL', '005930', '000660'] });
   });
@@ -393,7 +393,7 @@ describe('account attach-item and detach-item', () => {
 
     expect(stockLookups).toEqual(['005930,ZZZZ,TSLA']);
     expect(result).toEqual({
-      out: ['Added 005930 to account tech', 'Added TSLA to account tech'],
+      out: ['Added 005930 to brokerage tech', 'Added TSLA to brokerage tech'],
       err: ['삼성전자 is not a stock code, not added', 'ZZZZ is not a stock code, not added'],
     });
     expect(await content('tech')).toEqual({ name: 'Tech', items: ['005930', 'TSLA'] });
@@ -414,13 +414,13 @@ describe('account attach-item and detach-item', () => {
 
     const result = await run(['attach-item', 'tech', 'aapl']);
 
-    expect(result).toEqual({ out: [], err: ['AAPL is already in account tech'] });
+    expect(result).toEqual({ out: [], err: ['AAPL is already in brokerage tech'] });
   });
 
   it('attaches the same code in two cases once, without a warning', async () => {
     const result = await run(['attach-item', 'tech', 'aapl,AAPL']);
 
-    expect(result).toEqual({ out: ['Added AAPL to account tech'], err: [] });
+    expect(result).toEqual({ out: ['Added AAPL to brokerage tech'], err: [] });
     expect(await content('tech')).toEqual({ name: 'Tech', items: ['AAPL'] });
   });
 
@@ -429,7 +429,7 @@ describe('account attach-item and detach-item', () => {
 
     const result = await run(['detach-item', 'tech', 'aapl']);
 
-    expect(result).toEqual({ out: ['Removed AAPL from account tech'], err: [] });
+    expect(result).toEqual({ out: ['Removed AAPL from brokerage tech'], err: [] });
     expect(await content('tech')).toEqual({ name: 'Tech', items: [] });
   });
 
@@ -439,8 +439,8 @@ describe('account attach-item and detach-item', () => {
     const result = await run(['detach-item', 'tech', 'aapl, ZZZZ,005930,AAPL,']);
 
     expect(result).toEqual({
-      out: ['Removed AAPL from account tech', 'Removed 005930 from account tech'],
-      err: ['ZZZZ is not in account tech'],
+      out: ['Removed AAPL from brokerage tech', 'Removed 005930 from brokerage tech'],
+      err: ['ZZZZ is not in brokerage tech'],
     });
     expect(await content('tech')).toEqual({ name: 'Tech', items: ['000660'] });
   });
@@ -452,16 +452,16 @@ describe('account attach-item and detach-item', () => {
 
   it('fails for a missing key', async () => {
     await expect(run(['attach-item', 'nope', '005930'])).rejects.toThrow(
-      'Account nope does not exist',
+      'Brokerage nope does not exist',
     );
     expect(stockLookups).toEqual([]);
     await expect(run(['detach-item', 'nope', '005930'])).rejects.toThrow(
-      'Account nope does not exist',
+      'Brokerage nope does not exist',
     );
   });
 });
 
-describe('account update-item', () => {
+describe('brokerage update-item', () => {
   beforeEach(async () => {
     await run(['store', 'tech', '--name', 'Tech', '--items', 'AAPL,TSLA,005930']);
     stockLookups = [];
@@ -472,7 +472,7 @@ describe('account update-item', () => {
 
     const result = await run(['update-item', 'tech', 'aapl,TSLA', '--average-cost', '150']);
 
-    expect(result.out).toEqual(['Updated AAPL in account tech', 'Updated TSLA in account tech']);
+    expect(result.out).toEqual(['Updated AAPL in brokerage tech', 'Updated TSLA in brokerage tech']);
     expect(stockLookups).toEqual([]);
     expect((await show('tech')).items).toEqual([
       { symbol: 'AAPL', quantity: 2, currency: 'USD', 'average-cost': 150 },
@@ -489,7 +489,7 @@ describe('account update-item', () => {
 
   it('fails and changes nothing when a code is not in the account', async () => {
     await expect(run(['update-item', 'tech', 'AAPL,NVDA', '--quantity', '1'])).rejects.toThrow(
-      'Not in account tech: NVDA. Account tech was not changed.',
+      'Not in brokerage tech: NVDA. Brokerage tech was not changed.',
     );
     expect((await show('tech')).items[0]).toEqual({
       symbol: 'AAPL',
@@ -501,13 +501,13 @@ describe('account update-item', () => {
 
   it('fails for a missing key', async () => {
     await expect(run(['update-item', 'nope', 'AAPL', '--quantity', '1'])).rejects.toThrow(
-      'Account nope does not exist',
+      'Brokerage nope does not exist',
     );
   });
 });
 
-describe('account show', () => {
-  it('prints the account and its items as JSON without a TTY', async () => {
+describe('brokerage show', () => {
+  it('prints the brokerage and its items as JSON without a TTY', async () => {
     await run(['store', 'tech', '--name', 'Tech']);
     await run(['attach-item', 'tech', '005930', '--quantity', '10', '--average-cost', '71000', '--currency', 'KRW']);
     await run(['attach-item', 'tech', 'AAPL']);
@@ -566,11 +566,11 @@ describe('account show', () => {
   });
 
   it('fails for a missing key', async () => {
-    await expect(run(['show', 'nope'])).rejects.toThrow('Account nope does not exist');
+    await expect(run(['show', 'nope'])).rejects.toThrow('Brokerage nope does not exist');
   });
 });
 
-describe('account list', () => {
+describe('brokerage list', () => {
   it('prints an empty JSON array when there are no accounts', async () => {
     expect((await run(['list'])).out).toEqual(['[]']);
   });
@@ -600,7 +600,7 @@ describe('account list', () => {
   });
 });
 
-describe('account without tables', () => {
+describe('brokerage without tables', () => {
   const MISSING = 'The database tables do not exist. Run `toss-invest-cli config database generate` first.';
 
   it('points to config database generate', async () => {

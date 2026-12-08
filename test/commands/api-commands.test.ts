@@ -3,12 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Command } from 'commander';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  createBrokerageCommand,
-  type BrokerageDeps,
-  type Choice,
-} from '../../src/commands/brokerage.js';
-import type { ApiCommandDeps } from '../../src/commands/api-command.js';
+import { createAccountCommand, type AccountDeps, type Choice } from '../../src/commands/account.js';
 import { createAssetCommand } from '../../src/commands/asset.js';
 import { createConditionalOrderCommand } from '../../src/commands/conditional-order.js';
 import { createConditionalOrderHistoryCommand } from '../../src/commands/conditional-order-history.js';
@@ -60,7 +55,7 @@ function throwInsteadOfExit(command: Command): void {
 }
 
 async function run(
-  create: (deps: ApiCommandDeps & MutationDeps & BrokerageDeps) => Command,
+  create: (deps: AccountDeps & MutationDeps) => Command,
   args: string[],
   body: unknown,
   isTTY = true,
@@ -101,9 +96,9 @@ async function run(
   return { out: log.mock.calls.map((call) => String(call[0])).join('\n'), apiCalls };
 }
 
-describe('brokerage', () => {
+describe('account', () => {
   it('prints $.result as a table on a TTY', async () => {
-    const { out, apiCalls } = await run(createBrokerageCommand, [], { result: ACCOUNTS });
+    const { out, apiCalls } = await run(createAccountCommand, [], { result: ACCOUNTS });
 
     expect(apiCalls[0]?.url.pathname).toBe('/api/v1/accounts');
     expect(apiCalls[0]?.headers.authorization).toBe('Bearer tok-1');
@@ -115,32 +110,32 @@ describe('brokerage', () => {
   });
 
   it('prints JSON when stdout is not a TTY', async () => {
-    const { out } = await run(createBrokerageCommand, [], { result: ACCOUNTS }, false);
+    const { out } = await run(createAccountCommand, [], { result: ACCOUNTS }, false);
 
     expect(JSON.parse(out)).toEqual(ACCOUNTS);
   });
 
   it('follows --format over the TTY default', async () => {
-    const { out } = await run(createBrokerageCommand, ['--format', 'csv'], { result: ACCOUNTS });
+    const { out } = await run(createAccountCommand, ['--format', 'csv'], { result: ACCOUNTS });
 
     expect(out).toBe('accountNo,accountSeq,accountType\n12345678901,1,BROKERAGE');
   });
 
   it('rejects an unknown format and an empty --columns', async () => {
-    await expect(run(createBrokerageCommand, ['--format', 'xml'], { result: [] })).rejects.toThrow(
+    await expect(run(createAccountCommand, ['--format', 'xml'], { result: [] })).rejects.toThrow(
       /Allowed choices/,
     );
-    await expect(run(createBrokerageCommand, ['--columns', ','], { result: [] })).rejects.toThrow(
+    await expect(run(createAccountCommand, ['--columns', ','], { result: [] })).rejects.toThrow(
       /at least one column/,
     );
   });
 });
 
-describe('brokerage --select-default-account', () => {
+describe('account --select-default-account', () => {
   const two = [...ACCOUNTS, { accountNo: '98765432109', accountSeq: 7, accountType: 'BROKERAGE' }];
 
   it('offers each account and saves the chosen accountSeq to .env', async () => {
-    const { out } = await run(createBrokerageCommand, ['--select-default-account'], { result: two });
+    const { out } = await run(createAccountCommand, ['--select-default-account'], { result: two });
 
     expect(picks[0]?.map((choice) => choice.name)).toEqual([
       '12345678901 (BROKERAGE, accountSeq 1)',
@@ -153,7 +148,7 @@ describe('brokerage --select-default-account', () => {
 
   it('fails when the client has no accounts', async () => {
     await expect(
-      run(createBrokerageCommand, ['--select-default-account'], { result: [] }),
+      run(createAccountCommand, ['--select-default-account'], { result: [] }),
     ).rejects.toThrow('No accounts found');
     expect(picks).toEqual([]);
   });

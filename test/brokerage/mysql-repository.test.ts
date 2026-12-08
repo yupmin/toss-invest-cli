@@ -16,7 +16,7 @@ describe('openMysqlRepository', () => {
       .mockRejectedValueOnce({ code: 'ER_SERVER_SSL_DISABLED', sqlMessage: 'SSL is disabled' })
       .mockResolvedValueOnce(conn);
 
-    const { openMysqlRepository } = await import('../../src/account/mysql-repository.js');
+    const { openMysqlRepository } = await import('../../src/brokerage/mysql-repository.js');
     const repository = await openMysqlRepository({
       kind: 'mysql',
       host: 'db.local',

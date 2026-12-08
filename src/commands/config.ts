@@ -1,7 +1,7 @@
 import { input, password, select } from '@inquirer/prompts';
 import { resolve } from 'node:path';
 import { Argument, Command, InvalidArgumentError } from 'commander';
-import { openAccountRepository, withAccountRepository } from '../account/repository.js';
+import { openBrokerageRepository, withBrokerageRepository } from '../brokerage/repository.js';
 import { DEFAULT_API_BASE_URL } from '../config/api-base-url.js';
 import {
   ENV_KEYS,
@@ -41,7 +41,7 @@ export interface ConfigDeps {
 }
 
 export async function checkDatabase(config: DatabaseConfig): Promise<void> {
-  await withAccountRepository(() => openAccountRepository(config, { create: true }), () => Promise.resolve());
+  await withBrokerageRepository(() => openBrokerageRepository(config, { create: true }), () => Promise.resolve());
 }
 
 const defaultDeps: ConfigDeps = {
@@ -266,8 +266,8 @@ export function createConfigCommand(deps: ConfigDeps = defaultDeps): Command {
     )
     .action(async () => {
       const target = loadDatabaseConfig(deps.cwd());
-      const reports = await withAccountRepository(
-        () => openAccountRepository(target, { create: true }),
+      const reports = await withBrokerageRepository(
+        () => openBrokerageRepository(target, { create: true }),
         (repository) => repository.generateSchema(),
       );
       console.log(`Database: ${describeDatabase(target)}`);

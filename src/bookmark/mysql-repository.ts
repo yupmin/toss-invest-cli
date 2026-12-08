@@ -1,10 +1,7 @@
 import { PrismaMariaDb } from '@prisma/adapter-mariadb';
 import { DATABASE_MYSQL_CONNECTION_TIMEZONE } from '../database/db-timezone.js';
 import type { MysqlConfig } from '../database/config.js';
-import {
-  legacyBookmarkMigration,
-  MYSQL_LEGACY_BOOKMARK_MIGRATION,
-} from '../database/migrate-legacy-bookmarks.js';
+import { legacyBookmarkMigration } from '../database/migrate-legacy-bookmarks.js';
 import {
   columnConstraints,
   CURRENCY_LITERALS,
@@ -130,10 +127,7 @@ export async function openMysqlBookmarkRepository(config: MysqlConfig): Promise<
       await mysql.$executeRawUnsafe(createStatement(table));
     },
     migrateLegacyBookmarkTables: async () => {
-      const statements = await legacyBookmarkMigration(columns, {
-        sqlite: [],
-        mysql: MYSQL_LEGACY_BOOKMARK_MIGRATION,
-      });
+      const statements = await legacyBookmarkMigration(columns, 'mysql');
       for (const statement of statements) {
         await mysql.$executeRawUnsafe(statement);
       }

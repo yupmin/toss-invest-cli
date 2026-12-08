@@ -42,25 +42,25 @@ Never read, print, copy or request secret values in chat, and never open, list o
 
 | Name | Variable | Value |
 | --- | --- | --- |
-| `default-account` | `TOSS_INVEST_DEFAULT_ACCOUNT` | a positive `accountSeq` from `brokerage` |
+| `default-account` | `TOSS_INVEST_DEFAULT_ACCOUNT` | a positive `accountSeq` from `account` |
 | `read-only` | `TOSS_INVEST_READ_ONLY` | `1` refuses orders, `0` allows them |
 | `timezone` | `TOSS_INVEST_TIMEZONE` | an IANA zone such as `Asia/Seoul` |
 
 Set `TOSS_INVEST_API_BASE_URL` in the shell or `./.env` when pointing the CLI at a local mock (for example `npx prism mock spec/openapi.json`) or a non-production host. `npm run test:mock` runs the same setup in CI. `config show` prints the variable or the default in use.
 
-- Default account: `toss-invest-cli brokerage --select-default-account` lets the user pick one interactively; `config set default-account <seq>` does the same non-interactively. Without it, trading commands need `--account <seq>`. Change it only when the user asks.
+- Default account: `toss-invest-cli account --select-default-account` lets the user pick one interactively; `config set default-account <seq>` does the same non-interactively. Without it, account commands need `--account <seq>`. Change it only when the user asks.
 - Read-only: orders are refused unless `TOSS_INVEST_READ_ONLY` is exactly `0` (unset counts as read-only). Never run `config set read-only`, and never set or export the variable yourself; when an order is refused for this reason, tell the user they can run `toss-invest-cli config set read-only 0`.
 - Time zone: date-times in the output are shown in this zone (the system zone when unset). Calendar dates are not converted. It does not apply to input: calendar-date options (`transaction --from/--to`, `--until`) are KST dates, and date-time options (`--before`, `market-info exchange-rate --date-time`) need an explicit offset such as `2026-09-01T09:00:00+09:00`. A localized date-time can fall on a different day than the KST settlement date beside it.
 
 ## Bookmark database
 
-Local accounts and the bookmark symbol list share one database per working directory. With nothing configured it is the SQLite file `.state-dir/toss-invest.sqlite`; the user can switch to MySQL.
+Local brokerages and the bookmark symbol list share one database per working directory. With nothing configured it is the SQLite file `.state-dir/toss-invest.sqlite`; the user can switch to MySQL.
 
 - `config database` (or `config database sqlite [--path <file>]`) creates the SQLite file and saves `TOSS_INVEST_DATABASE=sqlite` and `TOSS_INVEST_SQLITE_PATH` to `.env`. It asks nothing.
 - `config database mysql` prompts for the host (`host` or `host:port`), user name, password (hidden) and database, tries to connect, and saves `TOSS_INVEST_DATABASE=mysql` and `TOSS_INVEST_MYSQL_HOST`, `_USERNAME`, `_PASSWORD` and `_DATABASE` only when the connection works. It is interactive and takes a password, so the user runs it, not you; never ask for the password in chat.
-- `config database generate` creates the database tables that are missing (`accounts`, `account_items`, `bookmark_symbols`), migrates legacy `bookmarks` / `bookmark_items` when present, and checks the columns of existing tables. It prints `Created table <name>`, `Table <name> already exists and matches`, or `Table <name> already exists but differs:` followed by one line per column; differences exit 1, and nothing is altered. Running it again is safe.
+- `config database generate` creates the database tables that are missing (`brokerages`, `brokerage_items`, `bookmark_symbols`), migrates legacy portfolio tables when present, and checks the columns of existing tables. It prints `Created table <name>`, `Table <name> already exists and matches`, or `Table <name> already exists but differs:` followed by one line per column; differences exit 1, and nothing is altered. Running it again is safe.
 
-The tables do not exist until `generate` runs once, so a first `account` or `bookmark` command fails with `The database tables do not exist. Run \`toss-invest-cli config database generate\` first.` Running `generate` changes the user's database, so ask before you run it. When `generate` reports differences, show them to the user and let them decide whether to fix the columns or drop the tables; do not do either yourself.
+The tables do not exist until `generate` runs once, so a first `brokerage` or `bookmark` command fails with `The database tables do not exist. Run \`toss-invest-cli config database generate\` first.` Running `generate` changes the user's database, so ask before you run it. When `generate` reports differences, show them to the user and let them decide whether to fix the columns or drop the tables; do not do either yourself.
 
 Never open the SQLite file or connect to the MySQL database yourself, and never read or print the `TOSS_INVEST_MYSQL_PASSWORD` line. `config show` does not list the database settings; when they look wrong, ask the user to run `config database` again.
 

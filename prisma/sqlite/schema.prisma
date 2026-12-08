@@ -13,33 +13,33 @@ enum Currency {
   KRW
 }
 
-model Account {
-  id        Int           @id @default(autoincrement())
-  key       String        @unique
+model Brokerage {
+  id        Int             @id @default(autoincrement())
+  key       String          @unique
   name      String
-  deposit   Float         @default(0)
-  currency  Currency      @default(USD)
-  createdAt DateTime      @map("created_at")
-  updatedAt DateTime      @map("updated_at")
-  items     AccountItem[]
+  deposit   Float           @default(0)
+  currency  Currency        @default(USD)
+  createdAt DateTime        @map("created_at")
+  updatedAt DateTime        @map("updated_at")
+  items     BrokerageItem[]
 
-  @@map("accounts")
+  @@map("brokerages")
 }
 
-model AccountItem {
-  id          Int      @id @default(autoincrement())
-  accountId   Int      @map("account_id")
+model BrokerageItem {
+  id          Int       @id @default(autoincrement())
+  brokerageId Int       @map("brokerage_id")
   symbol      String
-  quantity    Float    @default(0)
-  currency    Currency @default(USD)
-  averageCost Float    @default(0) @map("average_cost")
-  createdAt   DateTime @map("created_at")
-  updatedAt   DateTime @map("updated_at")
-  account     Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  quantity    Float     @default(0)
+  currency    Currency  @default(USD)
+  averageCost Float     @default(0) @map("average_cost")
+  createdAt   DateTime  @map("created_at")
+  updatedAt   DateTime  @map("updated_at")
+  brokerage   Brokerage @relation(fields: [brokerageId], references: [id], onDelete: Cascade)
 
-  @@unique([accountId, symbol])
-  @@index([symbol], map: "account_items_symbol")
-  @@map("account_items")
+  @@unique([brokerageId, symbol])
+  @@index([symbol], map: "brokerage_items_symbol")
+  @@map("brokerage_items")
 }
 
 model BookmarkSymbol {

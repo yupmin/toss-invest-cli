@@ -10,10 +10,7 @@ import {
   type ColumnTypes,
   type TableSpec,
 } from '../database/schema.js';
-import {
-  legacyBookmarkMigration,
-  SQLITE_LEGACY_BOOKMARK_MIGRATION,
-} from '../database/migrate-legacy-bookmarks.js';
+import { legacyBookmarkMigration } from '../database/migrate-legacy-bookmarks.js';
 import { PrismaClient } from '../generated/sqlite/client.js';
 import { prismaBookmarkRepository } from './prisma-repository.js';
 import type { BookmarkSymbolRepository } from './repository.js';
@@ -105,10 +102,7 @@ export function openSqliteBookmarkRepository(config: SqliteConfig): BookmarkSymb
       await db.$transaction(createStatements(table).map((statement) => db.$executeRawUnsafe(statement)));
     },
     migrateLegacyBookmarkTables: async () => {
-      const statements = await legacyBookmarkMigration(columns, {
-        sqlite: SQLITE_LEGACY_BOOKMARK_MIGRATION,
-        mysql: [],
-      });
+      const statements = await legacyBookmarkMigration(columns, 'sqlite');
       for (const statement of statements) {
         await db.$executeRawUnsafe(statement);
       }

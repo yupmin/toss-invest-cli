@@ -5,7 +5,7 @@
 
 ## Context
 
-API commands return `{ "result": ... }` for humans and scripts. `hello`, `config`, `auth`, `check-version`, `account --select-default-account`, and bookmark commands other than `bookmark list` print their own messages and are out of scope. `bookmark list` uses the format options below (ADR 0007).
+API commands return `{ "result": ... }` for humans and scripts. `hello`, `config`, `auth`, `check-version`, `brokerage --select-default-account`, and local `account` / `bookmark` commands other than `account list`, `account show`, and `bookmark list` print their own messages and are out of scope. Those list/show commands use the format options below.
 
 ## Decision
 
@@ -14,7 +14,7 @@ API commands return `{ "result": ... }` for humans and scripts. `hello`, `config
 | Rate Limits Group | Command | Requests per second |
 | --- | --- | --- |
 | `AUTH` | `auth` | 5 |
-| `ACCOUNT` | `account` | 1 |
+| `ACCOUNT` | `brokerage` | 1 |
 | `ASSET` | `asset` | 5 |
 | `TRANSACTION` | `transaction` | 5 |
 | `STOCK` | `stock` | 5 |

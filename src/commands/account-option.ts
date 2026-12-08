@@ -18,7 +18,7 @@ export interface AccountOption {
 function parseAccountSeq(value: string): number {
   const seq = Number(value);
   if (!Number.isSafeInteger(seq) || seq <= 0) {
-    throw new InvalidArgumentError('must be a positive integer (accountSeq from `account`).');
+    throw new InvalidArgumentError('must be a positive integer (accountSeq from `brokerage`).');
   }
   return seq;
 }
@@ -26,7 +26,7 @@ function parseAccountSeq(value: string): number {
 export function addAccountOption(command: Command): Command {
   return command.option(
     '-a, --account <seq>',
-    `accountSeq from \`account\` (default: ${ENV_KEYS.defaultAccount})`,
+    `accountSeq from \`brokerage\` (default: ${ENV_KEYS.defaultAccount})`,
     parseAccountSeq,
   );
 }
@@ -45,7 +45,7 @@ function resolveAccount(option: number | undefined, deps: AccountScopedDeps): nu
   const saved = deps.defaultAccount();
   if (saved === undefined) {
     throw new Error(
-      'No account given. Pass --account or run `toss-invest-cli account --select-default-account`.',
+      'No account given. Pass --account or run `toss-invest-cli brokerage --select-default-account`.',
     );
   }
   try {

@@ -1,6 +1,7 @@
 import { Command } from 'commander';
 import pkg from '../package.json' with { type: 'json' };
 import { createAccountCommand } from './commands/account.js';
+import { createBrokerageCommand } from './commands/brokerage.js';
 import { createAssetCommand } from './commands/asset.js';
 import { createAuthCommand } from './commands/auth.js';
 import { createBookmarkCommand } from './commands/bookmark.js';
@@ -34,6 +35,7 @@ export function buildCliProgram(): Command {
   program.addCommand(createConfigCommand());
   program.addCommand(createAuthCommand());
   program.addCommand(createCheckVersionCommand());
+  program.addCommand(createBrokerageCommand());
   program.addCommand(createAccountCommand());
   program.addCommand(createAssetCommand());
   program.addCommand(createTransactionCommand());

@@ -10,11 +10,14 @@ import {
   type ColumnTypes,
   type TableSpec,
 } from '../database/schema.js';
+import {
+  legacyBookmarkMigration,
+  SQLITE_LEGACY_BOOKMARK_MIGRATION,
+} from '../database/migrate-legacy-bookmarks.js';
 import { PrismaClient } from '../generated/sqlite/client.js';
-import { prismaRepository } from './prisma-repository.js';
-import type { BookmarkRepository } from './repository.js';
+import { prismaBookmarkRepository } from './prisma-repository.js';
+import type { BookmarkSymbolRepository } from './repository.js';
 
-/** SQLite type, and the column constraint that goes after `NOT NULL` and the default, by column kind. */
 const TYPES: Record<ColumnSpec['kind'], { type: string; constraint?: (column: string) => string }> = {
   id: { type: 'INTEGER', constraint: () => 'PRIMARY KEY AUTOINCREMENT' },
   reference: { type: 'INTEGER' },
@@ -27,7 +30,6 @@ const TYPES: Record<ColumnSpec['kind'], { type: string; constraint?: (column: st
   timestamp: { type: 'TEXT' },
 };
 
-/** SQLite's type affinity rules: a declared type belongs to one of five families. */
 function affinity(declared: string): string {
   const type = declared.toUpperCase();
   if (type.includes('INT')) {
@@ -74,36 +76,42 @@ function createStatements(table: TableSpec): string[] {
 interface TableInfoRow {
   name: string;
   type: string;
-  /** Prisma returns SQLite integers from a raw query as `bigint`. */
   notnull: bigint;
   pk: bigint;
   dflt_value: string | null;
 }
 
-/** Opens an existing file only: opening a missing one would create it, and it has no tables yet. */
-export function openSqliteRepository(config: SqliteConfig): BookmarkRepository {
+export function openSqliteBookmarkRepository(config: SqliteConfig): BookmarkSymbolRepository {
   if (!existsSync(config.path)) {
     throw new Error(TABLES_MISSING);
   }
   const db = new PrismaClient({ adapter: new PrismaBetterSqlite3({ url: config.path }) });
-  return prismaRepository(db, {
+  const columns = async (table: string) =>
+    (
+      await db.$queryRawUnsafe<TableInfoRow[]>(
+        'SELECT "name", "type", "notnull", "pk", "dflt_value" FROM pragma_table_info(?)',
+        table,
+      )
+    ).map((row) => ({
+      name: row.name,
+      type: row.type,
+      nullable: row.notnull === 0n && row.pk === 0n,
+      default: row.dflt_value?.replace(/^'(.*)'$/, '$1') ?? null,
+    }));
+  return prismaBookmarkRepository(db, {
     types: COLUMN_TYPES,
-    columns: async (table) =>
-      (
-        await db.$queryRawUnsafe<TableInfoRow[]>(
-          'SELECT "name", "type", "notnull", "pk", "dflt_value" FROM pragma_table_info(?)',
-          table,
-        )
-      ).map((row) => ({
-        name: row.name,
-        type: row.type,
-        // An INTEGER PRIMARY KEY is the row id, which is never null.
-        nullable: row.notnull === 0n && row.pk === 0n,
-        // SQLite reports a string default as its quoted SQL literal.
-        default: row.dflt_value?.replace(/^'(.*)'$/, '$1') ?? null,
-      })),
+    columns,
     create: async (table) => {
       await db.$transaction(createStatements(table).map((statement) => db.$executeRawUnsafe(statement)));
+    },
+    migrateLegacyBookmarkTables: async () => {
+      const statements = await legacyBookmarkMigration(columns, {
+        sqlite: SQLITE_LEGACY_BOOKMARK_MIGRATION,
+        mysql: [],
+      });
+      for (const statement of statements) {
+        await db.$executeRawUnsafe(statement);
+      }
     },
   });
 }

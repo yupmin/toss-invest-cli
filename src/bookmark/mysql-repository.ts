@@ -1,6 +1,10 @@
 import { PrismaMariaDb } from '@prisma/adapter-mariadb';
-import { BOOKMARK_MYSQL_CONNECTION_TIMEZONE } from '../database/bookmark-timezone.js';
+import { DATABASE_MYSQL_CONNECTION_TIMEZONE } from '../database/db-timezone.js';
 import type { MysqlConfig } from '../database/config.js';
+import {
+  legacyBookmarkMigration,
+  MYSQL_LEGACY_BOOKMARK_MIGRATION,
+} from '../database/migrate-legacy-bookmarks.js';
 import {
   columnConstraints,
   CURRENCY_LITERALS,
@@ -10,10 +14,9 @@ import {
   type TableSpec,
 } from '../database/schema.js';
 import { PrismaClient as MysqlClient } from '../generated/mysql/client.js';
-import { prismaRepository, type BookmarkClient } from './prisma-repository.js';
-import type { BookmarkRepository } from './repository.js';
+import { prismaBookmarkRepository, type BookmarkClient } from './prisma-repository.js';
+import type { BookmarkSymbolRepository } from './repository.js';
 
-/** MySQL type, the types an existing column may have instead, and the clause after `NOT NULL` and the default. */
 const TYPES: Record<
   ColumnSpec['kind'],
   { type: (column: ColumnSpec) => string; family: readonly string[]; constraint?: string }
@@ -71,7 +74,7 @@ interface ColumnRow {
   default: string | null;
 }
 
-export async function openMysqlRepository(config: MysqlConfig): Promise<BookmarkRepository> {
+export async function openMysqlBookmarkRepository(config: MysqlConfig): Promise<BookmarkSymbolRepository> {
   const { createConnection } = await import('mariadb');
   const options = {
     host: config.host,
@@ -79,11 +82,9 @@ export async function openMysqlRepository(config: MysqlConfig): Promise<Bookmark
     user: config.user,
     password: config.password,
     database: config.database,
-    timezone: BOOKMARK_MYSQL_CONNECTION_TIMEZONE,
+    timezone: DATABASE_MYSQL_CONNECTION_TIMEZONE,
     connectTimeout: 10_000,
   };
-  // Like the mysql client's default ssl-mode=PREFERRED: encrypt when the server offers TLS,
-  // without verifying its certificate, and connect in plain text when it does not.
   let settings: typeof options & { ssl?: { rejectUnauthorized: false }; allowPublicKeyRetrieval?: true } = {
     ...options,
     ssl: { rejectUnauthorized: false },
@@ -93,12 +94,8 @@ export async function openMysqlRepository(config: MysqlConfig): Promise<Bookmark
   } catch (error) {
     const { code, sqlMessage } = error as { code?: unknown; sqlMessage?: unknown };
     if (code !== 'ER_SERVER_SSL_DISABLED') {
-      // The driver's message starts with `(conn:…, no: …, SQLState: …)`; the server's own text is clearer.
       throw typeof sqlMessage === 'string' ? new Error(sqlMessage, { cause: error }) : error;
     }
-    // Without TLS, a caching_sha2_password login needs the server's RSA public key, and the driver
-    // refuses to fetch it unless allowPublicKeyRetrieval is set. Trusting that unverified key is
-    // the same exposure as the unverified certificate above.
     settings = { ...options, allowPublicKeyRetrieval: true };
     try {
       await (await createConnection(settings)).end();
@@ -110,27 +107,36 @@ export async function openMysqlRepository(config: MysqlConfig): Promise<Bookmark
     }
   }
   const mysql = new MysqlClient({ adapter: new PrismaMariaDb(settings) });
-  // The same models as the SQLite client, with BigInt ids that the repository passes through unread.
   const db = mysql as unknown as BookmarkClient;
-  return prismaRepository(db, {
-    types: COLUMN_TYPES,
-    columns: async (table) =>
-      (
-        await mysql.$queryRawUnsafe<ColumnRow[]>(
-          `SELECT COLUMN_NAME AS name, COLUMN_TYPE AS type, IS_NULLABLE AS nullable,
+  const columns = async (table: string) =>
+    (
+      await mysql.$queryRawUnsafe<ColumnRow[]>(
+        `SELECT COLUMN_NAME AS name, COLUMN_TYPE AS type, IS_NULLABLE AS nullable,
              COLUMN_DEFAULT AS \`default\`
            FROM information_schema.COLUMNS
            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? ORDER BY ORDINAL_POSITION`,
-          table,
-        )
-      ).map((row) => ({
-        name: row.name,
-        type: row.type,
-        nullable: row.nullable === 'YES',
-        default: row.default,
-      })),
+        table,
+      )
+    ).map((row) => ({
+      name: row.name,
+      type: row.type,
+      nullable: row.nullable === 'YES',
+      default: row.default,
+    }));
+  return prismaBookmarkRepository(db, {
+    types: COLUMN_TYPES,
+    columns,
     create: async (table) => {
       await mysql.$executeRawUnsafe(createStatement(table));
+    },
+    migrateLegacyBookmarkTables: async () => {
+      const statements = await legacyBookmarkMigration(columns, {
+        sqlite: [],
+        mysql: MYSQL_LEGACY_BOOKMARK_MIGRATION,
+      });
+      for (const statement of statements) {
+        await mysql.$executeRawUnsafe(statement);
+      }
     },
   });
 }

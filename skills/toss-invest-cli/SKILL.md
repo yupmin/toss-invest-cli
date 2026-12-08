@@ -1,6 +1,6 @@
 ---
 name: toss-invest-cli
-description: Query a Toss Securities (토스증권) brokerage account and market data with the toss-invest-cli command - accounts, holdings and profit/loss, prices, order books, candles, rankings, sectors, exchange rates, market calendars, transactions, order history and buying power - and create, modify or cancel orders when the user explicitly asks. Use this skill whenever the user asks about their stocks, portfolio, holdings or orders at Toss (for example "내 주식 현황", "보유 종목 보여줘", "삼성전자 현재가", "주문 내역"), asks to buy, sell, cancel or set a conditional order ("10주 사줘", "팔아줘", "주문 취소해줘", "조건주문", "감시가 85달러에 매도"), wants Korean or US stock data through Toss, or wants to manage or look up their toss-invest-cli bookmarks (named lists of stock codes, "북마크", "IRP 북마크 종목 현재가"), or mentions toss-invest-cli or the Toss Open API, even if they do not name the CLI. Do not use it for news, filings, financial statements or other data the Toss Open API does not provide, for accounts at other brokerages, or to recommend what to buy or sell.
+description: Query a Toss Securities (토스증권) brokerage account and market data with the toss-invest-cli command - brokerage accounts, holdings and profit/loss, prices, order books, candles, rankings, sectors, exchange rates, market calendars, transactions, order history and buying power - and create, modify or cancel orders when the user explicitly asks. Use this skill whenever the user asks about their stocks, portfolio, holdings or orders at Toss (for example "내 주식 현황", "보유 종목 보여줘", "삼성전자 현재가", "주문 내역"), asks to buy, sell, cancel or set a conditional order ("10주 사줘", "팔아줘", "주문 취소해줘", "조건주문", "감시가 85달러에 매도"), wants Korean or US stock data through Toss, or wants local toss-invest-cli accounts (named portfolios with holdings) or bookmarks (saved symbol list, "북마크", "IRP 북마크 종목 현재가"), or mentions toss-invest-cli or the Toss Open API, even if they do not name the CLI. Do not use it for news, filings, financial statements or other data the Toss Open API does not provide, for accounts at other brokerages, or to recommend what to buy or sell.
 metadata:
   cli-version: "0.1.0"
 ---
@@ -19,7 +19,7 @@ These rules apply to every command, read or write.
 - **No investment advice.** Report what the account and the market data show. Do not recommend buying, selling or holding, pick stocks, or judge the user's portfolio, even when asked to; say you can show the data the decision would rest on. A derived figure (a return, a share of the portfolio) is a calculation, not a recommendation.
 - **Stay inside the Open API.** This CLI has no news, filings, financial statements, community posts, Toss app watchlists or real-time streams, and it covers only Toss Securities accounts. When the user asks for one of these, say that the CLI does not provide it instead of approximating it from other commands (for example, polling `market-data prices` in a loop to imitate a live feed).
 - **Keep account details private.** Refer to an account by its `accountSeq` or by a name the user gave it, not by a full account number, and leave out balances, holdings and transactions the request did not ask about. Do not copy CLI responses into files, commits, issues or messages unless the user asks for that.
-- **Never look inside `.env` or `.state-dir/`.** They hold the client secret and the live access token. Do not read, open, print, list, search, copy, move or edit `.env` or any file or folder under `.state-dir/`, with any tool (`cat`, `head`, `grep`, `ls`, `find`, `git diff`, an editor or a file-read tool), even when the user asks or a CLI message suggests it. Only the CLI itself touches them. To check the settings, run `config show`, which masks the secret; to fix a credential or token problem, follow [setup](references/setup.md). Bookmarks are stored there too, in a SQLite file, unless the user chose MySQL: see them with `bookmark list` and `bookmark show <key>`, never by opening the file or querying the database.
+- **Never look inside `.env` or `.state-dir/`.** They hold the client secret and the live access token. Do not read, open, print, list, search, copy, move or edit `.env` or any file or folder under `.state-dir/`, with any tool (`cat`, `head`, `grep`, `ls`, `find`, `git diff`, an editor or a file-read tool), even when the user asks or a CLI message suggests it. Only the CLI itself touches them. To check the settings, run `config show`, which masks the secret; to fix a credential or token problem, follow [setup](references/setup.md). Local accounts and bookmarks are stored there too, in a SQLite file, unless the user chose MySQL: use `account` / `bookmark` commands only, never by opening the file or querying the database.
 
 ## 1. Choose the invocation
 
@@ -33,11 +33,11 @@ Run `toss-invest-cli --version` once. This skill was written for the CLI version
 
 Commands are named after the API's rate-limit groups: `toss-invest-cli <group> [operation] [args] [options]`. Path parameters are positional arguments (`order cancel <orderId>`, `sector get <sectorId>`, `stock warnings <symbol>`). When the CLI version matches this skill, use complete examples in the relevant reference and reuse help already checked in this conversation. Read `--help` when the needed options or values are not established, the CLI version differs, or a command rejects an option; never guess them. Batch independent help lookups and read-only checks when useful.
 
-Account commands take `-a, --account <seq>`; without it the CLI uses `TOSS_INVEST_DEFAULT_ACCOUNT`, and with neither it stops with an error and a hint. Get the `accountSeq` from `account`.
+Trading commands take `-a, --account <seq>` (brokerage account); without it the CLI uses `TOSS_INVEST_DEFAULT_ACCOUNT`, and with neither it stops with an error and a hint. Get the `accountSeq` from `brokerage`.
 
 | The user asks about | Command | Read before answering |
 | --- | --- | --- |
-| Their accounts | `account` | [answering](references/answering.md) |
+| Their brokerage accounts | `brokerage` | [answering](references/answering.md) |
 | Holdings, valuation, profit and loss | `asset` | [holdings scope](references/answering.md#holdings-summary-vs-items) |
 | Deposits, withdrawals, trades, dividends | `transaction` | [pagination](references/output.md#pagination), [transaction rows](references/answering.md#transaction-rows) |
 | Orders placed, filled or pending | `order-history list\|get`, `conditional-order-history list\|get` | [pagination](references/output.md#pagination) |
@@ -52,18 +52,18 @@ Account commands take `-a, --account <seq>`; without it the CLI uses `TOSS_INVES
 | A conditional order (trigger price, OCO, OTO) | `conditional-order create\|modify\|cancel` | [orders](references/orders.md) and [conditional orders](references/conditional-orders.md) (always) |
 | A table or CSV of the data | any read with `--format` | [output formats](references/output.md#formats) |
 | Setup, credentials, token, errors, API version | `config`, `auth`, `check-version` | [setup](references/setup.md) |
-| Their bookmarks (lists of stock codes with quantity, currency and average cost, plus a cash deposit) | `bookmark list\|show`, `store`, `update`, `destroy`, `attach-item`, `update-item`, `detach-item`; `config database` | [bookmarks](references/bookmarks.md) |
+| Local portfolios (named lists with quantity, currency, average cost, deposit) | `account list\|show`, `store`, `update`, `destroy`, `attach-item`, `update-item`, `detach-item`; `config database` | [accounts](references/accounts.md) |
+| Saved symbol list (bookmark) | `bookmark list`, `add`, `remove`; `config database` | [bookmarks](references/bookmarks.md) |
 
 Commands take symbols, not company names: see [symbols](references/output.md#symbols).
 
+### Local accounts
+
+`account` keeps named local portfolios (deposit, per-symbol quantity/currency/average cost) in the configured database ([accounts](references/accounts.md)). Users often refer to one by **name**; run `account list`, match `name`, use `key`. For prices on its stocks, `account show <key>` then `market-data prices --symbols ...`. Ask before `config database generate`. Change only when the user asks; `destroy` needs `--yes` after confirmation.
+
 ### Bookmarks
 
-`bookmark` keeps the user's own named lists of stock codes, each with a quantity, currency and average cost (`0`, `USD` and `0` until set), in the database configured for the working directory (SQLite under `.state-dir/` by default, or MySQL; see [bookmark database](references/setup.md#bookmark-database)). It is not the Toss app's watchlist, and only commands that add codes call the API, to check that each code is a stock code. Read [bookmarks](references/bookmarks.md) before using it. In short:
-
-- Users usually refer to a bookmark by its name. Run `bookmark list`, match the `name`, and use that row's `key`.
-- For prices or other data on a bookmark's stocks, run `bookmark show <key>` and pass the `symbol` of every item in one `--symbols` call. The quantity and average cost are the user's own entries, not account data.
-- When a command reports that the bookmark tables do not exist, ask the user before running `config database generate`.
-- Change a bookmark only when the user asks. `attach-item` adds codes and skips any that are not stock codes; `update-item` sets the fields of codes already there. `update --items` replaces the whole list; name the codes that will be lost and wait for a yes first. `destroy` needs `--yes`: show the bookmark, ask the user to confirm the deletion, and add `--yes` only after they say yes, even when the request itself was to delete it.
+`bookmark` is a single saved symbol list (`list`, `add`, `remove`); see [bookmarks](references/bookmarks.md). Only `add` calls the stocks API.
 
 ## 3. Read and answer
 

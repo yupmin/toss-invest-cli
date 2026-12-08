@@ -274,7 +274,7 @@ describe('config database', () => {
     expect(result.out).toEqual([
       `Opened SQLite ${file}`,
       `Saved TOSS_INVEST_DATABASE=sqlite and TOSS_INVEST_SQLITE_PATH=.state-dir/toss-invest.sqlite to ${join(dir, '.env')}`,
-      'Run `toss-invest-cli config database generate` to create the bookmark tables.',
+      'Run `toss-invest-cli config database generate` to create the database tables.',
     ]);
     expect(await envFile()).toBe(
       "TOSS_INVEST_DATABASE='sqlite'\nTOSS_INVEST_SQLITE_PATH='.state-dir/toss-invest.sqlite'\n",
@@ -309,7 +309,7 @@ describe('config database', () => {
     expect(result.out).toEqual([
       'Connected to MySQL me@db.local:3307/stocks',
       `Saved TOSS_INVEST_DATABASE=mysql and the MySQL settings to ${join(dir, '.env')}`,
-      'Run `toss-invest-cli config database generate` to create the bookmark tables.',
+      'Run `toss-invest-cli config database generate` to create the database tables.',
     ]);
     expect(await envFile()).toBe(
       "TOSS_INVEST_DATABASE='mysql'\nTOSS_INVEST_MYSQL_HOST='db.local:3307'\n" +
@@ -367,16 +367,18 @@ describe('config database generate', () => {
 
     expect(first.out).toEqual([
       `Database: SQLite ${sqliteFile()}`,
-      'Created table bookmarks',
-      'Created table bookmark_items',
+      'Created table accounts',
+      'Created table account_items',
+      'Created table bookmark_symbols',
     ]);
 
     const second = await run(['database', 'generate']);
 
     expect(second.out).toEqual([
       `Database: SQLite ${sqliteFile()}`,
-      'Table bookmarks already exists and matches',
-      'Table bookmark_items already exists and matches',
+      'Table accounts already exists and matches',
+      'Table account_items already exists and matches',
+      'Table bookmark_symbols already exists and matches',
     ]);
     expect(second.err).toEqual([]);
   });
@@ -392,7 +394,7 @@ describe('config database generate', () => {
   it('reports every column of an existing table that differs, and fails', async () => {
     await mkdir(join(dir, '.state-dir'));
     const db = new DatabaseSync(sqliteFile());
-    db.exec('CREATE TABLE bookmarks (id INTEGER PRIMARY KEY, "key" TEXT, name INTEGER NOT NULL, extra TEXT)');
+    db.exec('CREATE TABLE accounts (id INTEGER PRIMARY KEY, "key" TEXT, name INTEGER NOT NULL, extra TEXT)');
     db.close();
 
     const result = run(['database', 'generate']);
@@ -404,26 +406,27 @@ describe('config database generate', () => {
     const log = vi.mocked(console.log).mock.calls.map((call) => String(call[0]));
     expect(log).toEqual([
       `Database: SQLite ${sqliteFile()}`,
-      'Table bookmarks already exists but differs:',
-      'Created table bookmark_items',
+      'Table accounts already exists but differs:',
+      'Created table account_items',
+      'Created table bookmark_symbols',
     ]);
     expect(warn).toEqual([
-      '  bookmarks.key: NULL, expected TEXT NOT NULL',
-      '  bookmarks.name: type INTEGER, expected TEXT NOT NULL',
-      '  bookmarks.deposit: missing, expected REAL NOT NULL DEFAULT 0',
-      "  bookmarks.currency: missing, expected TEXT NOT NULL DEFAULT 'USD'",
-      '  bookmarks.created_at: missing, expected TEXT NOT NULL',
-      '  bookmarks.updated_at: missing, expected TEXT NOT NULL',
-      '  bookmarks.extra: unexpected column',
+      '  accounts.key: NULL, expected TEXT NOT NULL',
+      '  accounts.name: type INTEGER, expected TEXT NOT NULL',
+      '  accounts.deposit: missing, expected REAL NOT NULL DEFAULT 0',
+      "  accounts.currency: missing, expected TEXT NOT NULL DEFAULT 'USD'",
+      '  accounts.created_at: missing, expected TEXT NOT NULL',
+      '  accounts.updated_at: missing, expected TEXT NOT NULL',
+      '  accounts.extra: unexpected column',
     ]);
   });
 
   it('reports item fields that allow NULL or lack their default', async () => {
     await run(['database', 'generate']);
     const db = new DatabaseSync(sqliteFile());
-    db.exec(`DROP TABLE bookmark_items;
-      CREATE TABLE bookmark_items (
-        id INTEGER PRIMARY KEY, bookmark_id INTEGER NOT NULL, symbol TEXT NOT NULL,
+    db.exec(`DROP TABLE account_items;
+      CREATE TABLE account_items (
+        id INTEGER PRIMARY KEY, account_id INTEGER NOT NULL, symbol TEXT NOT NULL,
         quantity REAL, currency TEXT NOT NULL DEFAULT 'KRW', average_cost REAL NOT NULL DEFAULT 0,
         created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`);
     db.close();
@@ -431,9 +434,9 @@ describe('config database generate', () => {
 
     await expect(run(['database', 'generate'])).rejects.toThrow('3 column mismatch(es).');
     expect(vi.mocked(console.warn).mock.calls.map((call) => String(call[0]))).toEqual([
-      '  bookmark_items.quantity: NULL, expected REAL NOT NULL DEFAULT 0',
-      '  bookmark_items.quantity: default none, expected REAL NOT NULL DEFAULT 0',
-      "  bookmark_items.currency: default KRW, expected TEXT NOT NULL DEFAULT 'USD'",
+      '  account_items.quantity: NULL, expected REAL NOT NULL DEFAULT 0',
+      '  account_items.quantity: default none, expected REAL NOT NULL DEFAULT 0',
+      "  account_items.currency: default KRW, expected TEXT NOT NULL DEFAULT 'USD'",
     ]);
   });
 

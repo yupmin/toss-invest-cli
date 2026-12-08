@@ -34,7 +34,7 @@ const timestamps: readonly ColumnSpec[] = [
 /** In creation order: a table comes after the tables it references. */
 const TABLES: readonly TableSpec[] = [
   {
-    name: 'bookmarks',
+    name: 'accounts',
     columns: [
       { name: 'id', kind: 'id' },
       { name: 'key', kind: 'string', length: KEY_MAX_LENGTH },
@@ -48,19 +48,30 @@ const TABLES: readonly TableSpec[] = [
     indexes: [],
   },
   {
-    name: 'bookmark_items',
+    name: 'account_items',
     columns: [
       { name: 'id', kind: 'id' },
-      { name: 'bookmark_id', kind: 'reference' },
+      { name: 'account_id', kind: 'reference' },
       { name: 'symbol', kind: 'string', length: SYMBOL_MAX_LENGTH },
       { name: 'quantity', kind: 'float', default: 0 },
       { name: 'currency', kind: 'currency', default: 'USD' satisfies Currency },
       { name: 'average_cost', kind: 'float', default: 0 },
       ...timestamps,
     ],
-    unique: [['bookmark_id', 'symbol']],
-    references: [{ column: 'bookmark_id', table: 'bookmarks' }],
-    indexes: [{ name: 'bookmark_items_symbol', columns: ['symbol'] }],
+    unique: [['account_id', 'symbol']],
+    references: [{ column: 'account_id', table: 'accounts' }],
+    indexes: [{ name: 'account_items_symbol', columns: ['symbol'] }],
+  },
+  {
+    name: 'bookmark_symbols',
+    columns: [
+      { name: 'id', kind: 'id' },
+      { name: 'symbol', kind: 'string', length: SYMBOL_MAX_LENGTH },
+      ...timestamps,
+    ],
+    unique: [['symbol']],
+    references: [],
+    indexes: [],
   },
 ];
 
@@ -146,10 +157,15 @@ export interface SchemaDriver {
   columns: (table: string) => Promise<ActualColumn[]>;
   /** Creates `table` with its constraints and indexes, all or nothing. */
   create: (table: TableSpec) => Promise<void>;
+  /** Renames legacy `bookmarks` / `bookmark_items` to `accounts` / `account_items` when needed. */
+  migrateLegacyBookmarkTables?: () => Promise<void>;
 }
 
 /** Creates the missing tables and checks the columns of the existing ones. */
 export async function generateSchema(driver: SchemaDriver): Promise<TableReport[]> {
+  if (driver.migrateLegacyBookmarkTables !== undefined) {
+    await driver.migrateLegacyBookmarkTables();
+  }
   const reports: TableReport[] = [];
   for (const table of TABLES) {
     const actual = await driver.columns(table.name);
@@ -168,4 +184,4 @@ export async function generateSchema(driver: SchemaDriver): Promise<TableReport[
 }
 
 export const TABLES_MISSING =
-  'The bookmark tables do not exist. Run `toss-invest-cli config database generate` first.';
+  'The database tables do not exist. Run `toss-invest-cli config database generate` first.';

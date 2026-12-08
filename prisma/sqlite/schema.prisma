@@ -13,31 +13,40 @@ enum Currency {
   KRW
 }
 
-model Bookmark {
-  id        Int            @id @default(autoincrement())
-  key       String         @unique
+model Account {
+  id        Int           @id @default(autoincrement())
+  key       String        @unique
   name      String
-  deposit   Float          @default(0)
-  currency  Currency       @default(USD)
-  createdAt DateTime       @map("created_at")
-  updatedAt DateTime       @map("updated_at")
-  items     BookmarkItem[]
+  deposit   Float         @default(0)
+  currency  Currency      @default(USD)
+  createdAt DateTime      @map("created_at")
+  updatedAt DateTime      @map("updated_at")
+  items     AccountItem[]
 
-  @@map("bookmarks")
+  @@map("accounts")
 }
 
-model BookmarkItem {
+model AccountItem {
   id          Int      @id @default(autoincrement())
-  bookmarkId  Int      @map("bookmark_id")
+  accountId   Int      @map("account_id")
   symbol      String
   quantity    Float    @default(0)
   currency    Currency @default(USD)
   averageCost Float    @default(0) @map("average_cost")
   createdAt   DateTime @map("created_at")
   updatedAt   DateTime @map("updated_at")
-  bookmark    Bookmark @relation(fields: [bookmarkId], references: [id], onDelete: Cascade)
+  account     Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
 
-  @@unique([bookmarkId, symbol])
-  @@index([symbol], map: "bookmark_items_symbol")
-  @@map("bookmark_items")
+  @@unique([accountId, symbol])
+  @@index([symbol], map: "account_items_symbol")
+  @@map("account_items")
+}
+
+model BookmarkSymbol {
+  id        Int      @id @default(autoincrement())
+  symbol    String   @unique
+  createdAt DateTime @map("created_at")
+  updatedAt DateTime @map("updated_at")
+
+  @@map("bookmark_symbols")
 }

@@ -63,15 +63,28 @@ const TABLES: readonly TableSpec[] = [
     indexes: [{ name: 'brokerage_items_symbol', columns: ['symbol'] }],
   },
   {
-    name: 'bookmark_symbols',
+    name: 'bookmark_groups',
     columns: [
       { name: 'id', kind: 'id' },
+      { name: 'key', kind: 'string', length: KEY_MAX_LENGTH },
+      { name: 'name', kind: 'string', length: NAME_MAX_LENGTH },
+      ...timestamps,
+    ],
+    unique: [['key']],
+    references: [],
+    indexes: [],
+  },
+  {
+    name: 'bookmark_group_items',
+    columns: [
+      { name: 'id', kind: 'id' },
+      { name: 'group_id', kind: 'reference' },
       { name: 'symbol', kind: 'string', length: SYMBOL_MAX_LENGTH },
       ...timestamps,
     ],
-    unique: [['symbol']],
-    references: [],
-    indexes: [],
+    unique: [['group_id', 'symbol']],
+    references: [{ column: 'group_id', table: 'bookmark_groups' }],
+    indexes: [{ name: 'bookmark_group_items_symbol', columns: ['symbol'] }],
   },
 ];
 

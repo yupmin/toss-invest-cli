@@ -42,11 +42,26 @@ model BrokerageItem {
   @@map("brokerage_items")
 }
 
-model BookmarkSymbol {
-  id        Int      @id @default(autoincrement())
-  symbol    String   @unique
-  createdAt DateTime @map("created_at")
-  updatedAt DateTime @map("updated_at")
+model BookmarkGroup {
+  id        Int                 @id @default(autoincrement())
+  key       String              @unique
+  name      String
+  createdAt DateTime            @map("created_at")
+  updatedAt DateTime            @map("updated_at")
+  items     BookmarkGroupItem[]
 
-  @@map("bookmark_symbols")
+  @@map("bookmark_groups")
+}
+
+model BookmarkGroupItem {
+  id        Int           @id @default(autoincrement())
+  groupId   Int           @map("group_id")
+  symbol    String
+  createdAt DateTime      @map("created_at")
+  updatedAt DateTime      @map("updated_at")
+  group     BookmarkGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, symbol])
+  @@index([symbol], map: "bookmark_group_items_symbol")
+  @@map("bookmark_group_items")
 }

@@ -12,7 +12,7 @@ import {
 } from '../database/schema.js';
 import { PrismaClient as MysqlClient } from '../generated/mysql/client.js';
 import { prismaBookmarkRepository, type BookmarkClient } from './prisma-repository.js';
-import type { BookmarkSymbolRepository } from './repository.js';
+import type { BookmarkRepository } from './repository.js';
 
 const TYPES: Record<
   ColumnSpec['kind'],
@@ -71,7 +71,7 @@ interface ColumnRow {
   default: string | null;
 }
 
-export async function openMysqlBookmarkRepository(config: MysqlConfig): Promise<BookmarkSymbolRepository> {
+export async function openMysqlBookmarkRepository(config: MysqlConfig): Promise<BookmarkRepository> {
   const { createConnection } = await import('mariadb');
   const options = {
     host: config.host,

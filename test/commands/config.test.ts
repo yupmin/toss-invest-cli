@@ -369,7 +369,8 @@ describe('config database generate', () => {
       `Database: SQLite ${sqliteFile()}`,
       'Created table brokerages',
       'Created table brokerage_items',
-      'Created table bookmark_symbols',
+      'Created table bookmark_groups',
+      'Created table bookmark_group_items',
     ]);
 
     const second = await run(['database', 'generate']);
@@ -378,7 +379,8 @@ describe('config database generate', () => {
       `Database: SQLite ${sqliteFile()}`,
       'Table brokerages already exists and matches',
       'Table brokerage_items already exists and matches',
-      'Table bookmark_symbols already exists and matches',
+      'Table bookmark_groups already exists and matches',
+      'Table bookmark_group_items already exists and matches',
     ]);
     expect(second.err).toEqual([]);
   });
@@ -408,7 +410,8 @@ describe('config database generate', () => {
       `Database: SQLite ${sqliteFile()}`,
       'Table brokerages already exists but differs:',
       'Created table brokerage_items',
-      'Created table bookmark_symbols',
+      'Created table bookmark_groups',
+      'Created table bookmark_group_items',
     ]);
     expect(warn).toEqual([
       '  brokerages.key: NULL, expected TEXT NOT NULL',

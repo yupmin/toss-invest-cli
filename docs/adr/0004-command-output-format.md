@@ -5,7 +5,7 @@
 
 ## Context
 
-API commands return `{ "result": ... }` for humans and scripts. `hello`, `config`, `auth`, `check-version`, `account --select-default-account`, and local `brokerage` / `bookmark` commands other than `brokerage list`, `brokerage show`, and `bookmark list` print their own messages and are out of scope. Those list/show commands use the format options below.
+API commands return `{ "result": ... }` for humans and scripts. `hello`, `config`, `auth`, `check-version`, `account --select-default-account`, and local `brokerage` / `bookmark` commands other than `brokerage list`, `brokerage show`, `bookmark list`, and `bookmark show` print their own messages and are out of scope. Those list/show commands use the format options below.
 
 ## Decision
 

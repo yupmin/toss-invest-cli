@@ -13,7 +13,7 @@ import {
 import { legacyBookmarkMigration } from '../database/migrate-legacy-bookmarks.js';
 import { PrismaClient } from '../generated/sqlite/client.js';
 import { prismaBookmarkRepository } from './prisma-repository.js';
-import type { BookmarkSymbolRepository } from './repository.js';
+import type { BookmarkRepository } from './repository.js';
 
 const TYPES: Record<ColumnSpec['kind'], { type: string; constraint?: (column: string) => string }> = {
   id: { type: 'INTEGER', constraint: () => 'PRIMARY KEY AUTOINCREMENT' },
@@ -78,7 +78,7 @@ interface TableInfoRow {
   dflt_value: string | null;
 }
 
-export function openSqliteBookmarkRepository(config: SqliteConfig): BookmarkSymbolRepository {
+export function openSqliteBookmarkRepository(config: SqliteConfig): BookmarkRepository {
   if (!existsSync(config.path)) {
     throw new Error(TABLES_MISSING);
   }

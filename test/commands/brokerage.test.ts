@@ -409,6 +409,17 @@ describe('brokerage attach-item and detach-item', () => {
     expect(await content('tech')).toEqual({ name: 'Tech', items: [] });
   });
 
+  it('adds API-unknown codes with --force and without credentials', async () => {
+    hasCredentials = false;
+    const result = await run(['attach-item', 'tech', 'ZZZZ', '--force']);
+    expect(result).toEqual({
+      out: ['Added ZZZZ to brokerage tech'],
+      err: [],
+    });
+    expect(stockLookups).toEqual([]);
+    expect(await content('tech')).toEqual({ name: 'Tech', items: ['ZZZZ'] });
+  });
+
   it('treats a code in another case as the stored symbol', async () => {
     await run(['attach-item', 'tech', 'AAPL']);
 

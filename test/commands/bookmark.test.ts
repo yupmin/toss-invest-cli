@@ -77,42 +77,78 @@ async function run(args: string[], isTTY = false) {
   };
 }
 
-async function symbols(): Promise<string[]> {
-  const parsed = JSON.parse((await run(['list'])).out.join('\n')) as { symbol: string }[];
-  return parsed.map((row) => row.symbol);
+interface Shown {
+  key: string;
+  name: string;
+  'created-at': string;
+  'updated-at': string;
+  items: { symbol: string }[];
 }
 
-describe('bookmark list add remove', () => {
-  it('starts empty, saves codes, and removes them', async () => {
-    expect((await run(['list'])).out).toEqual(['[]']);
+async function show(key: string): Promise<Shown> {
+  return JSON.parse((await run(['show', key])).out.join('\n')) as Shown;
+}
 
-    const added = await run(['add', 'aapl,005930,AAPL']);
-    expect(added.out).toEqual(['Saved AAPL', 'Saved 005930']);
-    expect(await symbols()).toEqual(['AAPL', '005930']);
+describe('bookmark store and destroy', () => {
+  it('creates an empty group and deletes it with --yes', async () => {
+    expect((await run(['store', 'watch', '--name', 'Watchlist'])).out).toEqual([
+      'Created bookmark watch (Watchlist)',
+    ]);
+    expect((await show('watch')).name).toBe('Watchlist');
+    expect((await show('watch')).items).toEqual([]);
 
-    const removed = await run(['remove', 'AAPL']);
-    expect(removed.out).toEqual(['Removed AAPL']);
-    expect(await symbols()).toEqual(['005930']);
+    await expect(run(['destroy', 'watch'])).rejects.toThrow('cannot be undone');
+    expect((await run(['destroy', 'watch', '--yes'])).out).toEqual(['Deleted bookmark watch']);
+    await expect(run(['show', 'watch'])).rejects.toThrow('does not exist');
+  });
+});
+
+describe('bookmark attach-item and detach-item', () => {
+  beforeEach(async () => {
+    await run(['store', 'watch', '--name', 'Watch']);
   });
 
-  it('warns when a code is unknown or already saved', async () => {
-    await run(['add', 'AAPL']);
+  it('adds and removes symbols', async () => {
+    await run(['attach-item', 'watch', 'aapl,005930,AAPL']);
+    expect((await show('watch')).items.map((item) => item.symbol)).toEqual(['AAPL', '005930']);
 
-    const result = await run(['add', 'AAPL,ZZZZ,TSLA']);
+    const removed = await run(['detach-item', 'watch', 'AAPL']);
+    expect(removed.out).toEqual(['Removed AAPL from bookmark watch']);
+    expect((await show('watch')).items.map((item) => item.symbol)).toEqual(['005930']);
+  });
+
+  it('warns when a code is unknown or already in the group', async () => {
+    await run(['attach-item', 'watch', 'AAPL']);
+
+    const result = await run(['attach-item', 'watch', 'AAPL,ZZZZ,TSLA']);
     expect(result).toEqual({
-      out: ['Saved TSLA'],
-      err: ['AAPL is already saved', 'ZZZZ is not a stock code, not saved'],
+      out: ['Added TSLA to bookmark watch'],
+      err: ['AAPL is already in bookmark watch', 'ZZZZ is not a stock code, not added'],
     });
     expect(stockLookups).toEqual(['AAPL', 'AAPL,ZZZZ,TSLA']);
   });
 
-  it('warns when removing a code that is not saved', async () => {
-    const result = await run(['remove', 'NVDA']);
-    expect(result).toEqual({ out: [], err: ['NVDA is not saved'] });
+  it('accepts unknown codes with --force and no credentials', async () => {
+    hasCredentials = false;
+    const result = await run(['attach-item', 'watch', 'ZZZZ', '--force']);
+    expect(result).toEqual({
+      out: ['Added ZZZZ to bookmark watch'],
+      err: [],
+    });
+    expect(stockLookups).toEqual([]);
+    expect((await show('watch')).items.map((item) => item.symbol)).toEqual(['ZZZZ']);
   });
 
   it('rejects an empty symbol list', async () => {
-    await expect(run(['add', ' , '])).rejects.toThrow(CommanderError);
+    await expect(run(['attach-item', 'watch', ' , '])).rejects.toThrow(CommanderError);
+  });
+});
+
+describe('bookmark update', () => {
+  it('changes only the display name', async () => {
+    await run(['store', 'irp', '--name', 'IRP']);
+    await run(['update', 'irp', '--name', 'IRP picks']);
+    expect((await show('irp')).name).toBe('IRP picks');
   });
 });
 
@@ -123,7 +159,7 @@ describe('bookmark without tables', () => {
     database = { kind: 'sqlite', path: join(dir, 'empty.sqlite') };
     createSqliteFile(database);
 
-    for (const args of [['list'], ['add', 'AAPL']]) {
+    for (const args of [['list'], ['store', 'x']]) {
       await expect(run(args)).rejects.toThrow(MISSING);
     }
   });

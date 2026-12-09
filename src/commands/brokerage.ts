@@ -1,7 +1,6 @@
 import { Command, InvalidArgumentError } from 'commander';
-import { callApi, createApiContext, type ApiContext } from '../auth/client.js';
+import { createApiContext, type ApiContext } from '../auth/client.js';
 import {
-  BROKERAGE_ITEM,
   BROKERAGE_KEY,
   brokerageExists,
   brokerageMissing,
@@ -18,6 +17,7 @@ import { localizeDateTimes } from '../time/timezone.js';
 import { CURRENCIES, KEY_MAX_LENGTH, NAME_MAX_LENGTH } from '../database/schema.js';
 import { addOutputOptions, defaultFormat, formatResult, type OutputOptions } from '../output/format.js';
 import { enumParser, parseDecimalNumber } from './options.js';
+import { FORCE_OPTION_HELP, unknownSymbols } from './stock-symbols.js';
 
 export interface BrokerageDeps {
   isTTY: () => boolean;
@@ -32,38 +32,6 @@ const defaultDeps: BrokerageDeps = {
   openRepository: () => openBrokerageRepository(loadDatabaseConfig(process.cwd())),
   brokerageOutputTimeZone: () => loadBrokerageOutputTimeZone(process.cwd()),
 };
-
-const SYMBOLS_PER_REQUEST = 200;
-
-async function lookUpSymbols(symbols: string[], ctx: ApiContext): Promise<Set<string>> {
-  const found = new Set<string>();
-  if (symbols.length === 0) {
-    return found;
-  }
-  for (let start = 0; start < symbols.length; start += SYMBOLS_PER_REQUEST) {
-    const batch = symbols.slice(start, start + SYMBOLS_PER_REQUEST).join(',');
-    const response = await callApi<{ result: { symbol: string }[] }>(
-      { method: 'GET', path: '/api/v1/stocks', query: { symbols: batch } },
-      ctx,
-    );
-    for (const { symbol } of response.result) {
-      found.add(symbol.toUpperCase());
-    }
-  }
-  return found;
-}
-
-/** The codes the stocks API does not know, in the order given. Needs credentials only for a non-empty list. */
-async function unknownSymbols(symbols: string[], context: () => ApiContext): Promise<string[]> {
-  if (symbols.length === 0) {
-    return [];
-  }
-  const found = await lookUpSymbols(
-    symbols.filter((symbol) => BROKERAGE_ITEM.test(symbol)),
-    context(),
-  );
-  return symbols.filter((symbol) => !found.has(symbol));
-}
 
 const KEY_RULE = `1 to ${String(KEY_MAX_LENGTH)} letters, digits, _ and -`;
 
@@ -151,13 +119,14 @@ export function createBrokerageCommand(deps: BrokerageDeps = defaultDeps): Comma
     .argument('<key>', KEY_HELP, parseKey)
     .option('--name <name>', 'display name', parseName, '')
     .option('--items <symbols>', 'stock codes to start with, comma-separated', splitSymbols)
-    .action(async (key: string, options: { name: string; items?: string[] }) => {
+    .option('--force', FORCE_OPTION_HELP)
+    .action(async (key: string, options: { name: string; items?: string[]; force?: boolean }) => {
       const symbols = options.items ?? [];
       await withBrokerageRepository(deps.openRepository, async (repository) => {
         if ((await repository.find(key)) !== undefined) {
           throw brokerageExists(key);
         }
-        const unknown = await unknownSymbols(symbols, deps.context);
+        const unknown = await unknownSymbols(symbols, deps.context, options.force === true ? { force: true } : {});
         if (unknown.length > 0) {
           throw new Error(`Not stock codes: ${unknown.join(', ')}. Brokerage ${key} was not created.`);
         }
@@ -185,21 +154,36 @@ export function createBrokerageCommand(deps: BrokerageDeps = defaultDeps): Comma
       `currency of the deposit: ${CURRENCIES.join(' or ')}`,
       enumParser(CURRENCIES),
     )
+    .option('--force', FORCE_OPTION_HELP)
     // The options are exactly the changes; commander leaves out the ones not given.
-    .action(async (key: string, changes: BrokerageChanges) => {
-      const { name, items, deposit, currency } = changes;
-      if (Object.keys(changes).length === 0) {
+    .action(async (key: string, changes: BrokerageChanges & { force?: boolean }) => {
+      const { name, items, deposit, currency, force } = changes;
+      const fieldKeys = Object.keys(changes).filter((key) => key !== 'force');
+      if (fieldKeys.length === 0) {
         throw new InvalidArgumentError('give --name, --items, --deposit, --currency or several.');
       }
       await withBrokerageRepository(deps.openRepository, async (repository) => {
         await requireBrokerage(repository, key);
         if (items !== undefined) {
-          const unknown = await unknownSymbols(items, deps.context);
+          const unknown = await unknownSymbols(items, deps.context, force === true ? { force: true } : {});
           if (unknown.length > 0) {
             throw new Error(`Not stock codes: ${unknown.join(', ')}. Brokerage ${key} was not changed.`);
           }
         }
-        await repository.update(key, changes);
+        const updateChanges: BrokerageChanges = {};
+        if (name !== undefined) {
+          updateChanges.name = name;
+        }
+        if (items !== undefined) {
+          updateChanges.items = items;
+        }
+        if (deposit !== undefined) {
+          updateChanges.deposit = deposit;
+        }
+        if (currency !== undefined) {
+          updateChanges.currency = currency;
+        }
+        await repository.update(key, updateChanges);
       });
       if (name !== undefined) {
         console.log(`Updated brokerage ${key} name to "${name}"`);
@@ -272,15 +256,19 @@ export function createBrokerageCommand(deps: BrokerageDeps = defaultDeps): Comma
     brokerage
       .command('attach-item')
       .description(
-        'Add stock codes to a brokerage, skipping codes the stocks API does not know; ' +
-          'the options apply to every code added',
+        'Add stock codes to a brokerage, skipping codes the stocks API does not know unless --force is set; ' +
+          'the other options apply to every code added',
       )
       .argument('<key>', KEY_HELP, parseKey)
-      .argument('<symbols>', SYMBOLS_HELP, parseSymbols),
-  ).action(async (key: string, symbols: string[], options: ItemFields) => {
+      .argument('<symbols>', SYMBOLS_HELP, parseSymbols)
+      .option('--force', FORCE_OPTION_HELP),
+  ).action(async (key: string, symbols: string[], options: ItemFields & { force?: boolean }) => {
+    const { force, ...fields } = options;
     const added = await withBrokerageRepository(deps.openRepository, async (repository) => {
       const present = await requireSymbols(repository, key);
-      const unknown = new Set(await unknownSymbols(symbols, deps.context));
+      const unknown = new Set(
+        await unknownSymbols(symbols, deps.context, force === true ? { force: true } : {}),
+      );
       const toAdd: string[] = [];
       for (const symbol of symbols) {
         if (unknown.has(symbol)) {
@@ -292,7 +280,7 @@ export function createBrokerageCommand(deps: BrokerageDeps = defaultDeps): Comma
         }
       }
       if (toAdd.length > 0) {
-        await repository.attachItems(key, toAdd, options);
+        await repository.attachItems(key, toAdd, fields);
       }
       return toAdd;
     });

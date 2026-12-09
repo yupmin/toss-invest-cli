@@ -38,6 +38,11 @@ function statementsFor(
   return hasItems ? all : all.slice(0, 1);
 }
 
+/** Main portfolio tables include `deposit`; new bookmark groups use other table names. */
+function isLegacyPortfolioTable(columnNames: readonly string[]): boolean {
+  return columnNames.includes('deposit');
+}
+
 /** Returns migration SQL when legacy portfolio tables exist and `brokerages` does not. */
 export async function legacyBookmarkMigration(
   columns: SchemaDriver['columns'],
@@ -48,12 +53,12 @@ export async function legacyBookmarkMigration(
     return [];
   }
   const bookmarks = await columns('bookmarks');
-  if (bookmarks.length > 0) {
+  if (bookmarks.length > 0 && isLegacyPortfolioTable(bookmarks.map((column) => column.name))) {
     const items = await columns('bookmark_items');
     return statementsFor(kind, items.length > 0, 'bookmarks');
   }
   const accounts = await columns('accounts');
-  if (accounts.length > 0) {
+  if (accounts.length > 0 && isLegacyPortfolioTable(accounts.map((column) => column.name))) {
     const items = await columns('account_items');
     return statementsFor(kind, items.length > 0, 'accounts');
   }

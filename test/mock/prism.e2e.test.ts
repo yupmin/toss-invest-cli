@@ -5,12 +5,21 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { listRegisteredCommandPaths, pathKey } from './command-registry.js';
+import { PRISM_E2E_CASES } from './prism-e2e-cases.js';
 
 const root = resolve(import.meta.dirname, '../..');
 const cli = join(root, 'dist', 'cli.js');
 const mockSpec = join(root, 'spec', 'openapi.json');
 const execFileAsync = promisify(execFile);
+
+const baseEnv = {
+  TOSS_INVEST_CLIENT_ID: 'mock-client-id',
+  TOSS_INVEST_CLIENT_SECRET: 'mock-client-secret',
+  TOSS_INVEST_DEFAULT_ACCOUNT: '1',
+  TOSS_INVEST_READ_ONLY: '0',
+} as const;
 
 async function freePort(): Promise<number> {
   return new Promise((resolvePort, reject) => {
@@ -36,7 +45,7 @@ async function freePort(): Promise<number> {
 }
 
 async function waitForPrism(port: number, proc: ChildProcess): Promise<void> {
-  const deadline = Date.now() + 30_000;
+  const deadline = Date.now() + 60_000;
   while (Date.now() < deadline) {
     if (proc.exitCode !== null) {
       throw new Error(`Prism exited early with code ${String(proc.exitCode)}`);
@@ -88,16 +97,48 @@ async function runCli(
   }
 }
 
+async function prepareWorkspace(port: number): Promise<{ dir: string; env: Record<string, string> }> {
+  const dir = await mkdtemp(join(tmpdir(), 'toss-prism-'));
+  const env = {
+    ...baseEnv,
+    TOSS_INVEST_API_BASE_URL: `http://127.0.0.1:${String(port)}`,
+  };
+  for (const args of [
+    ['config', 'database', 'sqlite'],
+    ['config', 'database', 'generate'],
+    ['auth', 'issue-token'],
+    ['bookmark', 'store', 'e2e', '--items', '005930,AAPL'],
+  ]) {
+    const result = await runCli(dir, env, args);
+    if (result.code !== 0) {
+      throw new Error(`Workspace setup failed (${args.join(' ')}): ${result.stderr || result.stdout}`);
+    }
+  }
+  return { dir, env };
+}
+
+function groupByTopLevel(keys: string[]): Map<string, string[]> {
+  const groups = new Map<string, string[]>();
+  for (const key of keys) {
+    const top = key.split(' ')[0] ?? key;
+    const list = groups.get(top) ?? [];
+    list.push(key);
+    groups.set(top, list);
+  }
+  return groups;
+}
+
 describe('Prism mock e2e', () => {
-  let workDir: string | undefined;
   let prism: ChildProcess | undefined;
   let port: number;
+  let workDir: string | undefined;
+  let workEnv: Record<string, string> | undefined;
 
   beforeAll(async () => {
     port = await freePort();
     prism = startPrism(port);
     await waitForPrism(port, prism);
-  }, 60_000);
+  }, 120_000);
 
   afterAll(async () => {
     if (prism?.exitCode === null) {
@@ -106,55 +147,54 @@ describe('Prism mock e2e', () => {
     }
   });
 
+  beforeEach(async () => {
+    const workspace = await prepareWorkspace(port);
+    workDir = workspace.dir;
+    workEnv = workspace.env;
+  }, 120_000);
+
   afterEach(async () => {
     if (workDir !== undefined) {
       await rm(workDir, { recursive: true, force: true });
       workDir = undefined;
+      workEnv = undefined;
     }
   });
 
-  it('runs account, asset, and market-data against the mock server', async () => {
-    workDir = await mkdtemp(join(tmpdir(), 'toss-prism-'));
-    const baseUrl = `http://127.0.0.1:${String(port)}`;
-    const env = {
-      TOSS_INVEST_CLIENT_ID: 'mock-client-id',
-      TOSS_INVEST_CLIENT_SECRET: 'mock-client-secret',
-      TOSS_INVEST_API_BASE_URL: baseUrl,
-      TOSS_INVEST_DEFAULT_ACCOUNT: '1',
-    };
+  it('covers every registered CLI command with a Prism e2e case', () => {
+    const registered = listRegisteredCommandPaths().map((path) => pathKey(path.segments));
+    const missing = registered.filter((key) => PRISM_E2E_CASES[key] === undefined);
+    expect(missing, `Add PRISM_E2E_CASES entries for: ${missing.join(', ')}`).toEqual([]);
+  });
 
-    const token = await runCli(workDir, env, ['auth', 'issue-token']);
-    expect(token.code).toBe(0);
-    expect(token.stdout).toContain('Token saved to');
-    expect(token.stdout).toContain('Token: eyJraWQi');
-
-    const account = await runCli(workDir, env, ['account', '--format', 'json']);
-    expect(account.code).toBe(0);
-    expect(JSON.parse(account.stdout)).toEqual([
-      { accountNo: '12345678901', accountSeq: 1, accountType: 'BROKERAGE' },
-    ]);
-
-    const asset = await runCli(workDir, env, ['asset', '--format', 'json']);
-    expect(asset.code).toBe(0);
-    const holdings = JSON.parse(asset.stdout) as { items: { symbol: string }[] };
-    expect(holdings.items.map((item) => item.symbol)).toContain('005930');
-
-    const prices = await runCli(workDir, env, [
-      'market-data',
-      'prices',
-      '--symbols',
-      '005930',
-      '--format',
-      'json',
-    ]);
-    expect(prices.code).toBe(0);
-    const priceRows = JSON.parse(prices.stdout) as {
-      symbol: string;
-      lastPrice: string;
-      currency: string;
-    }[];
-    expect(priceRows[0]).toEqual(
-      expect.objectContaining({ symbol: '005930', lastPrice: '72000', currency: 'KRW' }),
-    );
-  }, 30_000);
+  for (const [top, keys] of [...groupByTopLevel(Object.keys(PRISM_E2E_CASES).sort())].sort(([a], [b]) =>
+    a.localeCompare(b),
+  )) {
+    describe(top, () => {
+      for (const key of keys.sort()) {
+        const testCase = PRISM_E2E_CASES[key];
+        if (testCase === undefined) {
+          throw new Error(`Missing PRISM_E2E_CASES for ${key}`);
+        }
+        const title = key === top ? top : key.slice(top.length + 1);
+        if (testCase.skip !== undefined) {
+          it.todo(`${title}: ${testCase.skip}`);
+          continue;
+        }
+        it(title, async () => {
+          if (workDir === undefined || workEnv === undefined) {
+            throw new Error('Workspace not prepared');
+          }
+          const dir = workDir;
+          const env = workEnv;
+          for (const prepareArgs of testCase.prepare ?? []) {
+            const prep = await runCli(dir, env, [...prepareArgs]);
+            expect(prep.code, prep.stderr || prep.stdout).toBe(0);
+          }
+          const result = await runCli(dir, env, [...testCase.args]);
+          testCase.assert(result);
+        }, 60_000);
+      }
+    });
+  }
 });

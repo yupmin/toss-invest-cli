@@ -16,5 +16,5 @@ Developers need to point the CLI at a mock or staging host without changing code
 ## Consequences
 
 - Local mocks (for example Stoplight Prism against committed `spec/openapi.json`) and alternate deployments work with the same credential and token flow.
-- `npm run test:mock` starts Prism on that spec and runs the built CLI against it.
+- `npm run test:mock` starts Prism on that spec and runs one e2e case per registered CLI command (with documented skips for interactive or production-only commands).
 - `check-version` and `npm run spec:update` still target production unless callers pass a custom `http` dependency in tests.

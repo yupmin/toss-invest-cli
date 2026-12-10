@@ -9,7 +9,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 const root = resolve(import.meta.dirname, '../..');
 const cli = join(root, 'dist', 'cli.js');
-const mockSpec = join(root, 'test', 'mock', 'toss-openapi.yaml');
+const mockSpec = join(root, 'spec', 'openapi.json');
 const execFileAsync = promisify(execFile);
 
 async function freePort(): Promise<number> {
@@ -123,6 +123,11 @@ describe('Prism mock e2e', () => {
       TOSS_INVEST_DEFAULT_ACCOUNT: '1',
     };
 
+    const token = await runCli(workDir, env, ['auth', 'issue-token']);
+    expect(token.code).toBe(0);
+    expect(token.stdout).toContain('Token saved to');
+    expect(token.stdout).toContain('Token: eyJraWQi');
+
     const account = await runCli(workDir, env, ['account', '--format', 'json']);
     expect(account.code).toBe(0);
     expect(JSON.parse(account.stdout)).toEqual([
@@ -131,8 +136,8 @@ describe('Prism mock e2e', () => {
 
     const asset = await runCli(workDir, env, ['asset', '--format', 'json']);
     expect(asset.code).toBe(0);
-    const holdings = JSON.parse(asset.stdout) as { items: unknown[] };
-    expect(holdings.items).toEqual([]);
+    const holdings = JSON.parse(asset.stdout) as { items: { symbol: string }[] };
+    expect(holdings.items.map((item) => item.symbol)).toContain('005930');
 
     const prices = await runCli(workDir, env, [
       'market-data',
@@ -143,8 +148,13 @@ describe('Prism mock e2e', () => {
       'json',
     ]);
     expect(prices.code).toBe(0);
-    expect(JSON.parse(prices.stdout)).toEqual([
-      { symbol: '005930', price: '72000', currency: 'KRW' },
-    ]);
+    const priceRows = JSON.parse(prices.stdout) as {
+      symbol: string;
+      lastPrice: string;
+      currency: string;
+    }[];
+    expect(priceRows[0]).toEqual(
+      expect.objectContaining({ symbol: '005930', lastPrice: '72000', currency: 'KRW' }),
+    );
   }, 30_000);
 });

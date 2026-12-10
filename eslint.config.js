@@ -11,7 +11,7 @@ export default defineConfig(
     languageOptions: {
       parserOptions: {
         projectService: {
-          allowDefaultProject: ['tsup.config.ts', 'vitest.config.ts'],
+          allowDefaultProject: ['tsup.config.ts', 'vitest.config.ts', 'vitest.mock.config.ts'],
         },
         tsconfigRootDir: import.meta.dirname,
       },

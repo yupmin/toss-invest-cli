@@ -2,6 +2,7 @@ import { input, password, select } from '@inquirer/prompts';
 import { resolve } from 'node:path';
 import { Argument, Command, InvalidArgumentError } from 'commander';
 import { openBookmarkRepository, withBookmarkRepository } from '../bookmark/repository.js';
+import { DEFAULT_API_BASE_URL } from '../config/api-base-url.js';
 import {
   ENV_KEYS,
   loadEnvFile,
@@ -113,6 +114,10 @@ export function createConfigCommand(deps: ConfigDeps = defaultDeps): Command {
       console.log(`${ENV_KEYS.clientId}: ${clientId ?? NOT_SET}`);
       console.log(
         `${ENV_KEYS.clientSecret}: ${clientSecret === undefined ? NOT_SET : maskSecret(clientSecret)}`,
+      );
+      const apiBaseUrl = process.env[ENV_KEYS.apiBaseUrl];
+      console.log(
+        `${ENV_KEYS.apiBaseUrl}: ${apiBaseUrl ?? `${NOT_SET}, using ${DEFAULT_API_BASE_URL}`}`,
       );
       console.log(`${ENV_KEYS.defaultAccount}: ${process.env[ENV_KEYS.defaultAccount] ?? NOT_SET}`);
       const readOnly = process.env[ENV_KEYS.readOnly];

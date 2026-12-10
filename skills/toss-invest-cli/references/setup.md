@@ -28,6 +28,7 @@ npm clones the repository and builds `dist/` during install (the `prepare` scrip
 The CLI reads `.env` from the **current working directory** and, before any command runs, creates `.state-dir/` (mode 0700) there. Configuration is per directory, not global: run every command from the folder that holds the user's `.env`. Values already set in the shell win over `.env`.
 
 - `TOSS_INVEST_CLIENT_ID` and `TOSS_INVEST_CLIENT_SECRET` are required.
+- `TOSS_INVEST_API_BASE_URL` is optional and defaults to `https://openapi.tossinvest.com` (OAuth token issue and every REST call use this origin).
 - `TOSS_INVEST_DEFAULT_ACCOUNT`, `TOSS_INVEST_READ_ONLY` and `TOSS_INVEST_TIMEZONE` are optional (see [settings](#settings)).
 - `TOSS_INVEST_DATABASE`, `TOSS_INVEST_SQLITE_PATH` and the `TOSS_INVEST_MYSQL_*` variables choose where bookmarks are stored (see [bookmark database](#bookmark-database)).
 
@@ -44,6 +45,8 @@ Never read, print, copy or request secret values in chat, and never open, list o
 | `default-account` | `TOSS_INVEST_DEFAULT_ACCOUNT` | a positive `accountSeq` from `account` |
 | `read-only` | `TOSS_INVEST_READ_ONLY` | `1` refuses orders, `0` allows them |
 | `timezone` | `TOSS_INVEST_TIMEZONE` | an IANA zone such as `Asia/Seoul` |
+
+Set `TOSS_INVEST_API_BASE_URL` in the shell or `./.env` when pointing the CLI at a local mock (for example Stoplight Prism) or a non-production host. `config show` prints the variable or the default in use.
 
 - Default account: `toss-invest-cli account --select-default-account` lets the user pick one interactively; `config set default-account <seq>` does the same non-interactively. Without it, account commands need `--account <seq>`. Change it only when the user asks.
 - Read-only: orders are refused unless `TOSS_INVEST_READ_ONLY` is exactly `0` (unset counts as read-only). Never run `config set read-only`, and never set or export the variable yourself; when an order is refused for this reason, tell the user they can run `toss-invest-cli config set read-only 0`.

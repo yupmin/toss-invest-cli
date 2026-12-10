@@ -139,6 +139,7 @@ describe('config show', () => {
     expect(result.out).toEqual([
       'TOSS_INVEST_CLIENT_ID: my-id',
       'TOSS_INVEST_CLIENT_SECRET: ******ret-1234',
+      'TOSS_INVEST_API_BASE_URL: (not set), using https://openapi.tossinvest.com',
       'TOSS_INVEST_DEFAULT_ACCOUNT: (not set)',
       'TOSS_INVEST_READ_ONLY: (not set), orders refused',
       'TOSS_INVEST_TIMEZONE: Asia/Seoul',
@@ -153,6 +154,7 @@ describe('config show', () => {
     expect(result.out).toEqual([
       'TOSS_INVEST_CLIENT_ID: my-id',
       'TOSS_INVEST_CLIENT_SECRET: ****',
+      'TOSS_INVEST_API_BASE_URL: (not set), using https://openapi.tossinvest.com',
       'TOSS_INVEST_DEFAULT_ACCOUNT: (not set)',
       'TOSS_INVEST_READ_ONLY: (not set), orders refused',
       'TOSS_INVEST_TIMEZONE: Asia/Seoul',
@@ -166,6 +168,7 @@ describe('config show', () => {
     expect(result.out).toEqual([
       'TOSS_INVEST_CLIENT_ID: (not set)',
       'TOSS_INVEST_CLIENT_SECRET: (not set)',
+      'TOSS_INVEST_API_BASE_URL: (not set), using https://openapi.tossinvest.com',
       'TOSS_INVEST_DEFAULT_ACCOUNT: (not set)',
       'TOSS_INVEST_READ_ONLY: (not set), orders refused',
       'TOSS_INVEST_TIMEZONE: (not set), using system Asia/Seoul',
@@ -185,6 +188,7 @@ describe('config show', () => {
     expect(result.out).toEqual([
       'TOSS_INVEST_CLIENT_ID: env-id',
       'TOSS_INVEST_CLIENT_SECRET: *******ret-9876',
+      'TOSS_INVEST_API_BASE_URL: (not set), using https://openapi.tossinvest.com',
       'TOSS_INVEST_DEFAULT_ACCOUNT: 3',
       'TOSS_INVEST_READ_ONLY: 0',
       'TOSS_INVEST_TIMEZONE: UTC',

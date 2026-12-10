@@ -6,6 +6,7 @@ import { isTimeZone, systemTimeZone } from '../time/timezone.js';
 export const ENV_PREFIX = 'TOSS_INVEST_';
 
 export const ENV_KEYS = {
+  apiBaseUrl: `${ENV_PREFIX}API_BASE_URL`,
   clientId: `${ENV_PREFIX}CLIENT_ID`,
   clientSecret: `${ENV_PREFIX}CLIENT_SECRET`,
   defaultAccount: `${ENV_PREFIX}DEFAULT_ACCOUNT`,

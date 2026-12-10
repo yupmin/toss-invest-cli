@@ -1,7 +1,8 @@
 import { setTimeout as delay } from 'node:timers/promises';
+import { DEFAULT_API_BASE_URL } from '../config/api-base-url.js';
 import { networkError, parseErrorResponse } from './errors.js';
 
-export const BASE_URL = 'https://openapi.tossinvest.com';
+export const BASE_URL = DEFAULT_API_BASE_URL;
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 

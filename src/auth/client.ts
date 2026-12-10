@@ -1,3 +1,4 @@
+import { loadApiBaseUrl } from '../config/api-base-url.js';
 import { loadCredentials, type Credentials } from '../config/env.js';
 import { ensureStateDir } from '../config/state-dir.js';
 import { TossApiError } from '../http/errors.js';
@@ -14,6 +15,7 @@ export function createApiContext(cwd: string): ApiContext {
     credentials: loadCredentials(cwd),
     stateDir: ensureStateDir(cwd),
     now: () => new Date(),
+    http: { baseUrl: loadApiBaseUrl(cwd) },
   };
 }
 

@@ -5,8 +5,10 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
+import type { Server } from 'node:http';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { listRegisteredCommandPaths, pathKey } from './command-registry.js';
+import { startMockProxy } from './mock-proxy.js';
 import { PRISM_E2E_CASES } from './prism-e2e-cases.js';
 
 const root = resolve(import.meta.dirname, '../..');
@@ -130,17 +132,35 @@ function groupByTopLevel(keys: string[]): Map<string, string[]> {
 
 describe('Prism mock e2e', () => {
   let prism: ChildProcess | undefined;
-  let port: number;
+  let proxyServer: Server | undefined;
+  /** Public base URL for the CLI (`TOSS_INVEST_API_BASE_URL`): proxy serving spec doc + Prism. */
+  let apiPort: number;
   let workDir: string | undefined;
   let workEnv: Record<string, string> | undefined;
 
   beforeAll(async () => {
-    port = await freePort();
-    prism = startPrism(port);
-    await waitForPrism(port, prism);
+    const prismPort = await freePort();
+    prism = startPrism(prismPort);
+    const proxy = await startMockProxy(prismPort, mockSpec);
+    proxyServer = proxy.server;
+    apiPort = proxy.port;
+    await waitForPrism(apiPort, prism);
   }, 120_000);
 
   afterAll(async () => {
+    await new Promise<void>((resolve, reject) => {
+      if (proxyServer === undefined) {
+        resolve();
+        return;
+      }
+      proxyServer.close((error) => {
+        if (error) {
+          reject(error);
+        } else {
+          resolve();
+        }
+      });
+    });
     if (prism?.exitCode === null) {
       prism.kill('SIGTERM');
       await delay(500);
@@ -148,7 +168,7 @@ describe('Prism mock e2e', () => {
   });
 
   beforeEach(async () => {
-    const workspace = await prepareWorkspace(port);
+    const workspace = await prepareWorkspace(apiPort);
     workDir = workspace.dir;
     workEnv = workspace.env;
   }, 120_000);
@@ -182,17 +202,31 @@ describe('Prism mock e2e', () => {
           continue;
         }
         it(title, async () => {
-          if (workDir === undefined || workEnv === undefined) {
-            throw new Error('Workspace not prepared');
+          let dir: string;
+          let env: Record<string, string>;
+          const isolated = testCase.isolated === true;
+          if (isolated) {
+            dir = await mkdtemp(join(tmpdir(), 'toss-prism-isolated-'));
+            env = {};
+          } else {
+            if (workDir === undefined || workEnv === undefined) {
+              throw new Error('Workspace not prepared');
+            }
+            dir = workDir;
+            env = workEnv;
           }
-          const dir = workDir;
-          const env = workEnv;
-          for (const prepareArgs of testCase.prepare ?? []) {
-            const prep = await runCli(dir, env, [...prepareArgs]);
-            expect(prep.code, prep.stderr || prep.stdout).toBe(0);
+          try {
+            for (const prepareArgs of testCase.prepare ?? []) {
+              const prep = await runCli(dir, env, [...prepareArgs]);
+              expect(prep.code, prep.stderr || prep.stdout).toBe(0);
+            }
+            const result = await runCli(dir, env, [...testCase.args]);
+            testCase.assert(result);
+          } finally {
+            if (isolated) {
+              await rm(dir, { recursive: true, force: true });
+            }
           }
-          const result = await runCli(dir, env, [...testCase.args]);
-          testCase.assert(result);
         }, 60_000);
       }
     });

@@ -15,6 +15,8 @@ export interface PrismE2eCase {
   args: string[];
   /** Extra CLI invocations in the same workspace before `args`. */
   prepare?: readonly (readonly string[])[];
+  /** Fresh cwd without the shared API workspace or credentials in the environment. */
+  isolated?: boolean;
   /** When set, the case is not run against Prism (documented in the final report). */
   skip?: string;
   assert: (result: CliRunResult) => void;
@@ -93,9 +95,22 @@ export const PRISM_E2E_CASES: Record<string, PrismE2eCase> = {
     },
   },
   'config init': {
-    args: ['config', 'init'],
-    skip: 'Interactive prompts (Client ID, secret, time zone); not runnable non-interactively.',
-    assert: () => undefined,
+    isolated: true,
+    args: [
+      'config',
+      'init',
+      '--client-id',
+      'prism-init-id',
+      '--client-secret',
+      'prism-init-secret',
+      '--timezone',
+      'UTC',
+    ],
+    assert: (result) => {
+      expectOk(result);
+      expect(result.stdout).toContain('TOSS_INVEST_TIMEZONE=UTC');
+      expect(result.stdout).not.toContain('prism-init-secret');
+    },
   },
   'auth issue-token': {
     args: ['auth', 'issue-token', '--force'],
@@ -113,8 +128,10 @@ export const PRISM_E2E_CASES: Record<string, PrismE2eCase> = {
   },
   'check-version': {
     args: ['check-version'],
-    skip: 'Always fetches the live OpenAPI from production, not TOSS_INVEST_API_BASE_URL.',
-    assert: () => undefined,
+    assert: (result) => {
+      expectOk(result);
+      expect(result.stdout).toMatch(/^Spec is up to date \(version /);
+    },
   },
   account: {
     args: ['account', ...json],

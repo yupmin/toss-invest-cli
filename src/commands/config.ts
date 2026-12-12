@@ -2,6 +2,7 @@ import { input, password, select } from '@inquirer/prompts';
 import { resolve } from 'node:path';
 import { Argument, Command, InvalidArgumentError } from 'commander';
 import { openBookmarkRepository, withBookmarkRepository } from '../bookmark/repository.js';
+import { DEFAULT_API_BASE_URL } from '../config/api-base-url.js';
 import {
   ENV_KEYS,
   loadEnvFile,
@@ -72,6 +73,30 @@ function settingArgument(): Argument {
   return new Argument('<name>', 'setting to change').choices(Object.keys(SETTINGS));
 }
 
+async function readInitValue(
+  fromFlag: string | undefined,
+  flagName: string,
+  prompt: () => Promise<string>,
+  check: Validate,
+): Promise<string> {
+  if (fromFlag === undefined) {
+    return prompt();
+  }
+  const result = check(fromFlag);
+  if (result !== true) {
+    throw new InvalidArgumentError(`${flagName} ${result}.`);
+  }
+  return fromFlag;
+}
+
+function readInitSetting(name: SettingName, value: string, check: Validate): string {
+  const result = check(value);
+  if (result !== true) {
+    throw new InvalidArgumentError(`${name} ${result}.`);
+  }
+  return value;
+}
+
 export function createConfigCommand(deps: ConfigDeps = defaultDeps): Command {
   const config = new Command('config').description(
     'Manage Toss Invest API credentials, settings and the bookmark database in ./.env',
@@ -79,19 +104,38 @@ export function createConfigCommand(deps: ConfigDeps = defaultDeps): Command {
 
   config
     .command('init')
-    .description('Prompt for credentials and the time zone and write them to ./.env')
-    .action(async () => {
-      const clientId = await deps.prompt.input('Client ID:', validateValue);
-      const clientSecret = await deps.prompt.password(
-        'Client Secret:',
+    .description('Write API credentials and time zone to ./.env')
+    .option('--client-id <id>', 'client ID (skips the Client ID prompt)')
+    .option('--client-secret <secret>', 'client secret (skips the secret prompt; never printed)')
+    .option('--timezone <zone>', 'IANA time zone such as Asia/Seoul (skips the time zone prompt)')
+    .addHelpText(
+      'after',
+      `Examples:
+  toss-invest-cli config init
+  toss-invest-cli config init --client-id YOUR_ID --client-secret YOUR_SECRET --timezone Asia/Seoul`,
+    )
+    .action(async (options: { clientId?: string; clientSecret?: string; timezone?: string }) => {
+      const clientId = await readInitValue(
+        options.clientId,
+        'client-id',
+        () => deps.prompt.input('Client ID:', validateValue),
+        validateValue,
+      );
+      const clientSecret = await readInitValue(
+        options.clientSecret,
+        'client-secret',
+        () => deps.prompt.password('Client Secret:', validateValue),
         validateValue,
       );
       const system = deps.systemTimeZone();
-      const timeZone = await deps.prompt.select(
-        `Time zone (system: ${system}):`,
-        timeZoneChoices(system),
-        system,
-      );
+      const timeZone =
+        options.timezone === undefined
+          ? await deps.prompt.select(
+              `Time zone (system: ${system}):`,
+              timeZoneChoices(system),
+              system,
+            )
+          : readInitSetting('timezone', options.timezone, SETTINGS.timezone.check);
       const path = writeEnv(deps.cwd(), {
         [ENV_KEYS.clientId]: clientId,
         [ENV_KEYS.clientSecret]: clientSecret,
@@ -113,6 +157,10 @@ export function createConfigCommand(deps: ConfigDeps = defaultDeps): Command {
       console.log(`${ENV_KEYS.clientId}: ${clientId ?? NOT_SET}`);
       console.log(
         `${ENV_KEYS.clientSecret}: ${clientSecret === undefined ? NOT_SET : maskSecret(clientSecret)}`,
+      );
+      const apiBaseUrl = process.env[ENV_KEYS.apiBaseUrl];
+      console.log(
+        `${ENV_KEYS.apiBaseUrl}: ${apiBaseUrl ?? `${NOT_SET}, using ${DEFAULT_API_BASE_URL}`}`,
       );
       console.log(`${ENV_KEYS.defaultAccount}: ${process.env[ENV_KEYS.defaultAccount] ?? NOT_SET}`);
       const readOnly = process.env[ENV_KEYS.readOnly];

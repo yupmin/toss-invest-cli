@@ -127,6 +127,33 @@ describe('config init', () => {
     expect(await readFile(join(dir, '.env'), 'utf8')).toContain("OTHER='keep'");
     expect((await stat(join(dir, '.env'))).mode & 0o777).toBe(0o600);
   });
+
+  it('writes .env from flags without prompting', async () => {
+    const result = await run(
+      ['init', '--client-id', 'flag-id', '--client-secret', 'flag-secret-1234', '--timezone', 'UTC'],
+    );
+
+    expect(result.asked).toEqual([]);
+    expect(await readFile(join(dir, '.env'), 'utf8')).toBe(
+      "TOSS_INVEST_CLIENT_ID='flag-id'\nTOSS_INVEST_CLIENT_SECRET='flag-secret-1234'\nTOSS_INVEST_TIMEZONE='UTC'\n",
+    );
+    expect(result.out.join('\n')).not.toContain('flag-secret');
+  });
+
+  it('prompts only for values omitted on the command line', async () => {
+    const result = await run(
+      ['init', '--client-id', 'flag-id'],
+      ['flag-secret-1234'],
+    );
+
+    expect(result.asked).toEqual(['Client Secret:', 'Time zone (system: Asia/Seoul):']);
+  });
+
+  it('rejects an invalid --timezone before writing .env', async () => {
+    await expect(
+      run(['init', '--client-id', 'id', '--client-secret', 'secret', '--timezone', 'Mars/Olympus']),
+    ).rejects.toThrow('timezone must be an IANA time zone');
+  });
 });
 
 describe('config show', () => {
@@ -139,6 +166,7 @@ describe('config show', () => {
     expect(result.out).toEqual([
       'TOSS_INVEST_CLIENT_ID: my-id',
       'TOSS_INVEST_CLIENT_SECRET: ******ret-1234',
+      'TOSS_INVEST_API_BASE_URL: (not set), using https://openapi.tossinvest.com',
       'TOSS_INVEST_DEFAULT_ACCOUNT: (not set)',
       'TOSS_INVEST_READ_ONLY: (not set), orders refused',
       'TOSS_INVEST_TIMEZONE: Asia/Seoul',
@@ -153,6 +181,7 @@ describe('config show', () => {
     expect(result.out).toEqual([
       'TOSS_INVEST_CLIENT_ID: my-id',
       'TOSS_INVEST_CLIENT_SECRET: ****',
+      'TOSS_INVEST_API_BASE_URL: (not set), using https://openapi.tossinvest.com',
       'TOSS_INVEST_DEFAULT_ACCOUNT: (not set)',
       'TOSS_INVEST_READ_ONLY: (not set), orders refused',
       'TOSS_INVEST_TIMEZONE: Asia/Seoul',
@@ -166,6 +195,7 @@ describe('config show', () => {
     expect(result.out).toEqual([
       'TOSS_INVEST_CLIENT_ID: (not set)',
       'TOSS_INVEST_CLIENT_SECRET: (not set)',
+      'TOSS_INVEST_API_BASE_URL: (not set), using https://openapi.tossinvest.com',
       'TOSS_INVEST_DEFAULT_ACCOUNT: (not set)',
       'TOSS_INVEST_READ_ONLY: (not set), orders refused',
       'TOSS_INVEST_TIMEZONE: (not set), using system Asia/Seoul',
@@ -185,6 +215,7 @@ describe('config show', () => {
     expect(result.out).toEqual([
       'TOSS_INVEST_CLIENT_ID: env-id',
       'TOSS_INVEST_CLIENT_SECRET: *******ret-9876',
+      'TOSS_INVEST_API_BASE_URL: (not set), using https://openapi.tossinvest.com',
       'TOSS_INVEST_DEFAULT_ACCOUNT: 3',
       'TOSS_INVEST_READ_ONLY: 0',
       'TOSS_INVEST_TIMEZONE: UTC',

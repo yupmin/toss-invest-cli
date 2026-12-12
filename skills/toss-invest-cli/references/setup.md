@@ -28,10 +28,11 @@ npm clones the repository and builds `dist/` during install (the `prepare` scrip
 The CLI reads `.env` from the **current working directory** and, before any command runs, creates `.state-dir/` (mode 0700) there. Configuration is per directory, not global: run every command from the folder that holds the user's `.env`. Values already set in the shell win over `.env`.
 
 - `TOSS_INVEST_CLIENT_ID` and `TOSS_INVEST_CLIENT_SECRET` are required.
+- `TOSS_INVEST_API_BASE_URL` is optional and defaults to `https://openapi.tossinvest.com` (OAuth token issue and every REST call use this origin).
 - `TOSS_INVEST_DEFAULT_ACCOUNT`, `TOSS_INVEST_READ_ONLY` and `TOSS_INVEST_TIMEZONE` are optional (see [settings](#settings)).
 - `TOSS_INVEST_DATABASE`, `TOSS_INVEST_SQLITE_PATH` and the `TOSS_INVEST_MYSQL_*` variables choose where bookmarks are stored (see [bookmark database](#bookmark-database)).
 
-The user sets the credentials with `toss-invest-cli config init`, which prompts for the client ID, the secret (hidden as it is typed) and a time zone, and writes `.env` with mode 0600. It is interactive, so the user runs it, not you. `toss-invest-cli config show` prints every key with the secret masked, and warns when `.env` is missing.
+The user sets the credentials with `toss-invest-cli config init`, which prompts for the client ID, the secret (hidden as it is typed) and a time zone, and writes `.env` with mode 0600. Non-interactive form: `config init --client-id <id> --client-secret <secret> --timezone <IANA zone>` (omit a flag to keep the prompt for that value only). Output never includes the secret. It is interactive when flags are missing, so the user runs it, not you. `toss-invest-cli config show` prints every key with the secret masked, and warns when `.env` is missing.
 
 Never read, print, copy or request secret values in chat, and never open, list or search `.env` or anything under `.state-dir/`; use `config show`. If a value is missing, ask the user to run `config init` locally.
 
@@ -44,6 +45,8 @@ Never read, print, copy or request secret values in chat, and never open, list o
 | `default-account` | `TOSS_INVEST_DEFAULT_ACCOUNT` | a positive `accountSeq` from `account` |
 | `read-only` | `TOSS_INVEST_READ_ONLY` | `1` refuses orders, `0` allows them |
 | `timezone` | `TOSS_INVEST_TIMEZONE` | an IANA zone such as `Asia/Seoul` |
+
+Set `TOSS_INVEST_API_BASE_URL` in the shell or `./.env` when pointing the CLI at a local mock (for example `npx prism mock spec/openapi.json`) or a non-production host. `npm run test:mock` runs the same setup in CI. `config show` prints the variable or the default in use.
 
 - Default account: `toss-invest-cli account --select-default-account` lets the user pick one interactively; `config set default-account <seq>` does the same non-interactively. Without it, account commands need `--account <seq>`. Change it only when the user asks.
 - Read-only: orders are refused unless `TOSS_INVEST_READ_ONLY` is exactly `0` (unset counts as read-only). Never run `config set read-only`, and never set or export the variable yourself; when an order is refused for this reason, tell the user they can run `toss-invest-cli config set read-only 0`.
@@ -92,7 +95,7 @@ The API keeps one valid token per client: issuing a new one revokes the token of
 
 ## API version
 
-`toss-invest-cli check-version` compares the version in the CLI's `spec/openapi.json` with the live spec and prints `Spec is up to date (version ...)`, or `Spec version differs: local ..., live ...` and exits 1. It reads a public document, so it needs no credentials. A mismatch means a command or field may have changed: refreshing the spec (`npm run spec:update` in the project folder) is the maintainer's job, not a fix for the user's data. Run it when a response does not have the shape the help describes, and tell the user about a mismatch instead of guessing new field names.
+`toss-invest-cli check-version` compares the version in the CLI's `spec/openapi.json` with the live OpenAPI document at `GET /openapi-docs/latest/openapi.json` on the same base URL as other API calls (`TOSS_INVEST_API_BASE_URL`, or production when unset). It prints `Spec is up to date (version ...)`, or `Spec version differs: local ..., live ...` and exits 1. It needs no credentials. A mismatch means a command or field may have changed: refreshing the spec (`npm run spec:update` in the project folder) is the maintainer's job, not a fix for the user's data. Run it when a response does not have the shape the help describes, and tell the user about a mismatch instead of guessing new field names.
 
 ## Skill version
 

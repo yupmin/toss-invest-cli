@@ -27,6 +27,17 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+  mock-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run test:mock
       # Checks the package, not the platform: one cell is enough.
       - name: Package smoke test (npm pack, global install from the tarball)
         if: matrix.os == 'ubuntu-latest' && matrix.node == 24

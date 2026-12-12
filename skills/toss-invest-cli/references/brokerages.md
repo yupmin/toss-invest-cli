@@ -5,8 +5,8 @@
 ## Contents
 
 - [Commands](#commands)
-- [Finding a account](#finding-a-account)
-- [Data for a account's stocks](#data-for-a-brokerages-stocks)
+- [Finding a brokerage](#finding-a-brokerage)
+- [Data for a brokerage's stocks](#data-for-a-brokerages-stocks)
 - [Changing brokerages](#changing-brokerages)
 - [Messages and exit codes](#messages-and-exit-codes)
 
@@ -18,30 +18,30 @@ A brokerage has a **key** (the identifier in every command: 1 to 64 letters, dig
 | --- | --- |
 | `brokerage list` | Rows of `key`, `name`, `item-counts`, sorted by key. Takes `--format`, `--columns`, `--json-path`; JSON by default without a terminal. |
 | `brokerage show <key>` | JSON by default without a terminal: `key`, `name`, `deposit`, `currency`, `created-at`, `updated-at` and `items` (`symbol`, `quantity`, `currency`, `average-cost`). When `TOSS_INVEST_TIMEZONE` is set, `created-at` and `updated-at` use that zone (like API output); when unset they stay UTC (`...Z`). `--format csv` prints only the item rows; `--format table` prints `Name: <name>` and `Deposit: <deposit> <currency>` above them. Takes `--columns` and `--json-path`. |
-| `brokerage store <key> [--name <name>] [--items <symbols>]` | Creates a account, empty or with the given codes. Without `--name` the name is `""`. Fails if the key exists, or if any code in `--items` is not a stock code. |
+| `brokerage store <key> [--name <name>] [--items <symbols>]` | Creates a brokerage, empty or with the given codes. Without `--name` the name is `""`. Fails if the key exists, or if any code in `--items` is not a stock code. |
 | `brokerage update <key> [--name <name>] [--deposit <n>] [--currency USD\|KRW] [--items <symbols>]` | Renames, sets the deposit or its currency, replaces the whole item list, or several. At least one option; fields not given keep their value. `--items` checks every code; if any is not a stock code, nothing changes. Codes that stay keep their fields and position. `--items ""` empties the list. |
 | `brokerage attach-item <key> <symbols> [--force] [--quantity <n>] [--average-cost <n>] [--currency USD\|KRW]` | Appends codes after checking them with the stocks API unless `--force` is set. Codes that are not stock codes are skipped. The quantity/cost options apply to every code added. |
-| `brokerage update-item <key> <symbols> [--quantity <n>] [--average-cost <n>] [--currency USD\|KRW]` | Sets those fields on codes already in the account; fields not given keep their value. At least one option. If any code is not in the account, nothing changes. |
+| `brokerage update-item <key> <symbols> [--quantity <n>] [--average-cost <n>] [--currency USD\|KRW]` | Sets those fields on codes already in the brokerage; fields not given keep their value. At least one option. If any code is not in the brokerage, nothing changes. |
 | `brokerage detach-item <key> <symbols>` | Removes one code or comma-separated codes. Codes not in the list are skipped with a warning. |
 | `brokerage destroy <key> --yes` | Deletes the brokerage and its items. Without `--yes` it deletes nothing and exits 1. |
 
 Codes are trimmed and upper-cased (`aapl` is stored as `AAPL`, and `detach-item <key> aapl` removes it); in comma-separated lists, empty entries and repeats are dropped. A brokerage holds only upper-case letters, digits, `.` and `-`. `attach-item` looks every code up with the same API as `stock get` and adds only the codes it finds. A company name (`삼성전자`) or an unknown code is skipped with `<symbol> is not a stock code, not added`, so pass symbols ([symbols](output.md#symbols)). `store --items` and `update --items` run the same check but fail with `Not stock codes: <symbols>. Brokerage <key> was not changed.` instead of skipping ([replace](#changing-brokerages)).
 
-## Finding a account
+## Finding a brokerage
 
-Users often name a brokerage by its name ("삼성증권 IRP 북마크") rather than its key. Run `brokerage list` and match the `name` column, then use that row's `key`. A partial name counts: "IRP 북마크" matches "삼성증권 IRP" when it is the only name that contains "IRP". When no name matches or several do, show the list and ask which one; do not guess.
+Users often name a brokerage by its name ("삼성증권 IRP") rather than its key. Run `brokerage list` and match the `name` column, then use that row's `key`. A partial name counts: "IRP 계좌" matches "삼성증권 IRP" when it is the only name that contains "IRP". When no name matches or several do, show the list and ask which one; do not guess.
 
-## Data for a account's stocks
+## Data for a brokerage's stocks
 
-To answer about the stocks in a brokerage ("내 IRP 북마크 종목 현재가"):
+To answer about the stocks in a brokerage ("내 IRP 종목 현재가"):
 
-1. Find the key ([above](#finding-a-account)) and run `brokerage show <key>`. The codes are the `symbol` of each entry in `items`; `brokerage show <key> --format csv --columns symbol` prints just them, one per line after the header.
+1. Find the key ([above](#finding-a-brokerage)) and run `brokerage show <key>`. The codes are the `symbol` of each entry in `items`; `brokerage show <key> --format csv --columns symbol` prints just them, one per line after the header.
 2. Pass all codes in one call with `--symbols` (up to 200), for example `market-data prices --symbols 360750,458730,157450`. Add `stock get --symbols ...` when you need the stock names. Both return rows in their own order, not the order of `--symbols`, so join them by `symbol`.
 3. Answer as for any other read: follow [price time](answering.md#price-time) and end with the fetch time ([fetch time](answering.md#fetch-time)).
 
 A brokerage whose `items` is empty has nothing to look up; say so instead of calling the API.
 
-`deposit`, `quantity`, `currency` and `average-cost` are what the user typed in, not data from their account. When you combine them with prices (for example a value or a gain), say that the figure comes from the account's numbers, and use `asset` when the user wants what they actually hold ([holdings scope](answering.md#holdings-summary-vs-items)).
+`deposit`, `quantity`, `currency` and `average-cost` are what the user typed in, not data from their account. When you combine them with prices (for example a value or a gain), say that the figure comes from the brokerage's numbers, and use `asset` when the user wants what they actually hold ([holdings scope](answering.md#holdings-summary-vs-items)).
 
 ## Changing brokerages
 

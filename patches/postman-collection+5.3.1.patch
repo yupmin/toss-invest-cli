@@ -1,0 +1,180 @@
+diff --git a/node_modules/postman-collection/lib/superstring/dynamic-variables.js b/node_modules/postman-collection/lib/superstring/dynamic-variables.js
+index 83424a3..6b954c5 100644
+--- a/node_modules/postman-collection/lib/superstring/dynamic-variables.js
++++ b/node_modules/postman-collection/lib/superstring/dynamic-variables.js
+@@ -1,4 +1,4 @@
+-var faker = require('@faker-js/faker/locale/en'),
++var { faker } = require('@faker-js/faker/locale/en'),
+     uuid = require('uuid'),
+ 
+     // locale list generated from: https://github.com/chromium/chromium/blob/master/ui/base/l10n/l10n_util.cc
+@@ -110,7 +110,7 @@ var faker = require('@faker-js/faker/locale/en'),
+         $randomPhoneNumber: {
+             description: 'A random 10-digit phone number',
+             generator: function () {
+-                return faker.phone.phoneNumberFormat(0);
++                return faker.phone.number();
+             }
+         },
+ 
+@@ -119,7 +119,7 @@ var faker = require('@faker-js/faker/locale/en'),
+         $randomPhoneNumberExt: {
+             description: 'A random phone number with extension (12 digits)',
+             generator: function () {
+-                return faker.datatype.number({ min: 1, max: 99 }) + '-' + faker.phone.phoneNumberFormat(0);
++                return faker.number.int({ min: 1, max: 99 }) + '-' + faker.phone.number();
+             }
+         },
+ 
+@@ -128,7 +128,7 @@ var faker = require('@faker-js/faker/locale/en'),
+         $randomLocale: {
+             description: 'A random two-letter language code (ISO 639-1)',
+             generator: function () {
+-                return faker.random.arrayElement(LOCALES);
++                return faker.helpers.arrayElement(LOCALES);
+             }
+         },
+ 
+@@ -138,11 +138,11 @@ var faker = require('@faker-js/faker/locale/en'),
+             description: 'Some random words',
+             generator: function () {
+                 var words = [],
+-                    count = faker.datatype.number({ min: 2, max: 5 }),
++                    count = faker.number.int({ min: 2, max: 5 }),
+                     i;
+ 
+                 for (i = 0; i < count; i++) {
+-                    words.push(faker.random.word());
++                    words.push(faker.lorem.word());
+                 }
+ 
+                 return words.join(' ');
+@@ -162,37 +162,37 @@ var faker = require('@faker-js/faker/locale/en'),
+         $randomDirectoryPath: {
+             description: 'A random directory path',
+             generator: function () {
+-                return faker.random.arrayElement(DIRECTORY_PATHS);
++                return faker.helpers.arrayElement(DIRECTORY_PATHS);
+             }
+         },
+ 
+         $randomCity: {
+             description: 'A random city name',
+-            generator: faker.address.city
++            generator: faker.location.city
+         },
+         $randomStreetName: {
+             description: 'A random street name',
+-            generator: faker.address.streetName
++            generator: faker.location.street
+         },
+         $randomStreetAddress: {
+             description: 'A random street address (e.g. 1234 Main Street)',
+-            generator: faker.address.streetAddress
++            generator: faker.location.streetAddress
+         },
+         $randomCountry: {
+             description: 'A random country',
+-            generator: faker.address.country
++            generator: faker.location.country
+         },
+         $randomCountryCode: {
+             description: 'A random 2-letter country code (ISO 3166-1 alpha-2)',
+-            generator: faker.address.countryCode
++            generator: faker.location.countryCode
+         },
+         $randomLatitude: {
+             description: 'A random latitude coordinate',
+-            generator: faker.address.latitude
++            generator: faker.location.latitude
+         },
+         $randomLongitude: {
+             description: 'A random longitude coordinate',
+-            generator: faker.address.longitude
++            generator: faker.location.longitude
+         },
+ 
+         $randomColor: {
+@@ -373,10 +373,10 @@ var faker = require('@faker-js/faker/locale/en'),
+             description: 'A random avatar image',
+             generator: () => {
+                 // ref: https://github.com/faker-js/faker/blob/v8.4.1/src/modules/image/index.ts#L61
+-                return faker.random.arrayElement([
++                return faker.helpers.arrayElement([
+                     // eslint-disable-next-line @stylistic/js/max-len
+-                    `https://cloudflare-ipfs.com/ipfs/Qmd3W5DuhgHirLHGVixi6V76LhCkZUz6pnFt5AJBiyvHye/avatar/${faker.datatype.number(1249)}.jpg`,
+-                    `https://avatars.githubusercontent.com/u/${faker.datatype.number(100000000)}`
++                    `https://cloudflare-ipfs.com/ipfs/Qmd3W5DuhgHirLHGVixi6V76LhCkZUz6pnFt5AJBiyvHye/avatar/${faker.number.int(1249)}.jpg`,
++                    `https://avatars.githubusercontent.com/u/${faker.number.int(100000000)}`
+                 ]);
+             }
+         },
+@@ -533,44 +533,44 @@ var faker = require('@faker-js/faker/locale/en'),
+ 
+         $randomFirstName: {
+             description: 'A random first name',
+-            generator: faker.name.firstName
++            generator: faker.person.firstName
+         },
+         $randomLastName: {
+             description: 'A random last name',
+-            generator: faker.name.lastName
++            generator: faker.person.lastName
+         },
+         $randomFullName: {
+             description: 'A random first and last name',
+-            generator: faker.name.findName
++            generator: faker.person.fullName
+         },
+         $randomJobTitle: {
+             description: 'A random job title (e.g. senior software developer)',
+-            generator: faker.name.jobTitle
++            generator: faker.person.jobTitle
+         },
+         $randomNamePrefix: {
+             description: 'A random name prefix (e.g. Mr., Mrs., Dr.)',
+-            generator: faker.name.prefix
++            generator: faker.person.prefix
+         },
+         $randomNameSuffix: {
+             description: 'A random name suffix (e.g. Jr., MD, PhD)',
+-            generator: faker.name.suffix
++            generator: faker.person.suffix
+         },
+         $randomJobDescriptor: {
+             description: 'A random job descriptor (e.g., senior, chief, corporate, etc.)',
+-            generator: faker.name.jobDescriptor
++            generator: faker.person.jobDescriptor
+         },
+         $randomJobArea: {
+             description: 'A random job area (e.g. branding, functionality, usability)',
+-            generator: faker.name.jobArea
++            generator: faker.person.jobArea
+         },
+         $randomJobType: {
+             description: 'A random job type (e.g. supervisor, manager, coordinator, etc.)',
+-            generator: faker.name.jobType
++            generator: faker.person.jobType
+         },
+ 
+         $randomUUID: {
+             description: 'A random 36-character UUID',
+-            generator: faker.datatype.uuid
++            generator: faker.string.uuid
+         },
+         $randomBoolean: {
+             description: 'A random boolean value (true/false)',
+@@ -578,11 +578,11 @@ var faker = require('@faker-js/faker/locale/en'),
+         },
+         $randomWord: {
+             description: 'A random word',
+-            generator: faker.random.word
++            generator: faker.lorem.word
+         },
+         $randomAlphaNumeric: {
+             description: 'A random alpha-numeric character',
+-            generator: faker.random.alphaNumeric
++            generator: faker.string.alphanumeric
+         },
+ 
+         $randomFileName: {

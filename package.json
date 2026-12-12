@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "tsx src/cli.ts",
     "build": "npm run db:generate && tsup",
+    "postinstall": "patch-package",
     "prepare": "npm run build",
     "start": "node dist/cli.js",
     "typecheck": "tsc --noEmit",
@@ -32,7 +33,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@stoplight/prism-cli": "^5.14.2",
+    "@stoplight/prism-cli": "^5.16.0",
     "@types/node": "^26.6.11",
     "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.16.0",
@@ -41,6 +42,7 @@
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.74.0",
+    "patch-package": "^8.0.1",
     "vitest": "^5.1.2"
   },
   "bin": {
@@ -52,5 +54,19 @@
   ],
   "engines": {
     "node": ">=22.12"
+  },
+  "overrides": {
+    "@stoplight/prism-http": {
+      "@faker-js/faker": "10.6.0"
+    },
+    "effect": "3.22.6",
+    "fast-xml-parser": "5.12.1",
+    "lodash": "4.18.1",
+    "minimatch": "11.0.10",
+    "postman-collection": {
+      ".": "5.3.1",
+      "@faker-js/faker": "10.6.0"
+    },
+    "uuid": "11.1.1"
   }
 }

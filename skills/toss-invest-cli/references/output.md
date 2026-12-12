@@ -56,7 +56,8 @@ The CLI has no chart output. `market-data-chart` (a stock) and `market-indicator
 
 - Use only the intervals the command's help lists for `--interval`: `1m` or `1d` (`market-indicator-chart` has `1m` for indices only). When the user asks for another interval (5 minutes, 1 hour, weekly), say that the API does not provide it and offer the available ones. Do not aggregate candles into another interval yourself.
 - `--count` is 1-200 (server default 100). `market-data-chart` prices are adjusted for splits and dividends unless `--no-adjusted` is passed; say which when it matters.
-- Answer from the JSON (the range, the open and close, the high and low). When the user wants a table, write it yourself from the rows.
+- When the user asks to see a stock chart without specifying its interval or appearance (for example, “차트를 보여줘”), use the default stock chart below. Honor an explicit interval, range, indicators, or requested table instead.
+- When the user asks for candle data or a table rather than a chart, answer from the JSON (the range, the open and close, the high and low), or write the table from the rows.
 
   ```sh
   toss-invest-cli market-data-chart --symbol AMD --interval 1m --count 120
@@ -64,6 +65,31 @@ The CLI has no chart output. `market-data-chart` (a stock) and `market-indicator
   ```
 
 - Candle timestamps are in the CLI's time zone.
+
+### Default stock chart
+
+For a stock chart with no other specifications, display the latest 30 one-minute candles, 5-, 20- and 60-candle simple moving averages of closing prices, and per-candle volume bars in a separate panel below with a left-hand volume axis. Volume is total traded volume, not sell volume. The skill's `scripts/render-chart.mjs` draws exactly this chart, so use it rather than writing chart code. It needs Node.js (the CLI needs it too); when `node` is not available, say that the chart cannot be drawn and answer from the data instead.
+
+1. Fetch `market-data-chart --symbol <symbol> --interval 1m --count 89`: 30 displayed candles plus 59 preceding candles for the first 60-candle average. Use `nextBefore` for additional pages if necessary and available; never invent missing candles. Follow an explicit user request for a different displayed range or supported interval, and fetch the extra history the averages need.
+2. Pipe the response to the script, or pass the saved pages as files (they are merged by timestamp):
+
+   ```sh
+   toss-invest-cli market-data-chart --symbol ANT --interval 1m --count 89 | node <skill-dir>/scripts/render-chart.mjs --symbol ANT
+   ```
+
+   `<skill-dir>` is the folder that holds this skill's `SKILL.md`. Options: `--display <n>` candles shown (default 30), `--lang ko|en` labels and volume units (default `ko`; use `en` when answering in English), `--interval 1m|1d` (inferred), `--out <path-without-extension>` (default: a temp folder). The script never opens a window. It writes `<base>.svg` and `<base>.html`; it makes a PNG only with `--png`, which may launch headless Chrome, so pass it only when the user asks for an image file. It prints a JSON summary on stdout: the `files`, `range`, `currency`, `utcOffset`, the `first` and `latest` candles with their averages, `missingMa`/`partialMa` (averages without enough history, which the chart omits rather than fills), `nextBefore`, and `warnings`. It exits 1 with `Error: ...` on stderr for input it cannot read.
+3. Show `files.html` inside the conversation when the environment can display an HTML file there (for example, the Claude app's file preview). It has hover details and follows dark mode. Do not convert it to an image and do not open it in a browser or another app. When the environment cannot display it, give the user the `files.html` path to open themselves and answer from the summary.
+4. Answer from the summary, not from reading the chart: the displayed range and time zone, the currency, when the chart was made (`generatedAt`), that the latest candle may still be forming and the chart does not refresh, any omitted averages and any `warnings`. If the market is closed or the data is stale, name the latest candle's timestamp. Do not describe trends as predictions.
+
+The script follows the look below. When you draw a chart yourself (another interval, other indicators or a style the user asked for), keep the same rules: sort by timestamp, compute each average from the most recent N actual closes, show nothing until N candles exist, never fill gaps, and do not call a 60-candle average "60 minutes" across gaps.
+
+Unless the user asks for another look, draw it this way:
+
+- **Candle colors** follow the Korean convention: a rising candle (close ≥ open) is red and a falling one is blue. Do not use the US green/red scheme. Color each volume bar like its candle.
+- **Moving averages** are solid lines: 5 in amber, 20 in violet, 60 in green. Label them by candle count (`5봉`, `20봉`, `60봉`, or `MA5`, `MA20`, `MA60`), never in minutes (`5분`).
+- **Volume axis** shows Korean units when answering in Korean (`0주`, `36.0만`, `72.0만`), and `K`/`M` otherwise.
+- **Price axis** fits the displayed candles: from just below the lowest low to just above the highest high, padded by about 5% of that range and rounded to a readable step. Never start it at zero or at a fixed round number far from the data; check that the charting library does not force a zero baseline (Chart.js bar charts do by default, so set `min` and `max`).
+- **Layout**: the price panel on top with a left-hand price axis in the candle's currency, the volume panel below, both with HH:MM time labels on the x-axis. Put the legend below the chart: up candle, down candle, then the three averages.
 
 ## Symbols
 

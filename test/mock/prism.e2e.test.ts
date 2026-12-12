@@ -109,7 +109,9 @@ async function prepareWorkspace(port: number): Promise<{ dir: string; env: Recor
     ['config', 'database', 'sqlite'],
     ['config', 'database', 'generate'],
     ['auth', 'issue-token'],
-    ['bookmark', 'store', 'e2e', '--items', '005930,AAPL'],
+    ['bookmark', 'store', 'e2e', '--name', 'E2E'],
+    ['bookmark', 'attach-item', 'e2e', '005930,AAPL'],
+    ['brokerage', 'store', 'e2e', '--name', 'E2E', '--items', '005930'],
   ]) {
     const result = await runCli(dir, env, args);
     if (result.code !== 0) {

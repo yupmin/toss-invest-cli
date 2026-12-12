@@ -417,6 +417,75 @@ export const PRISM_E2E_CASES: Record<string, PrismE2eCase> = {
     args: ['conditional-order', 'cancel', SPEC_CONDITIONAL_ORDER_ID, '-y'],
     assert: expectNoContent,
   },
+  'brokerage list': {
+    args: ['brokerage', 'list', ...json],
+    assert: expectJsonArray,
+  },
+  'brokerage show': {
+    args: ['brokerage', 'show', 'e2e', ...json],
+    assert: (result) => {
+      const body = parseJson(result) as { key: string; items: unknown[] };
+      expect(body.key).toBe('e2e');
+      expect(Array.isArray(body.items)).toBe(true);
+    },
+  },
+  'brokerage store': {
+    args: ['brokerage', 'store', 'e2e-broker-other', '--name', 'Other', '--items', 'AAPL'],
+    assert: (result) => {
+      expectOk(result);
+      expect(result.stdout).toContain('Created brokerage e2e-broker-other');
+    },
+  },
+  'brokerage update': {
+    args: ['brokerage', 'update', 'e2e', '--name', 'E2E portfolio'],
+    assert: (result) => {
+      expectOk(result);
+      expect(result.stdout).toContain('Updated brokerage e2e name');
+    },
+  },
+  'brokerage attach-item': {
+    prepare: [['brokerage', 'store', 'attach-broker']],
+    args: [
+      'brokerage',
+      'attach-item',
+      'attach-broker',
+      '005930',
+      '--quantity',
+      '1',
+      '--currency',
+      'KRW',
+    ],
+    assert: (result) => {
+      expectOk(result);
+      expect(result.stdout).toContain('Added 005930');
+    },
+  },
+  'brokerage update-item': {
+    args: ['brokerage', 'update-item', 'e2e', '005930', '--quantity', '2'],
+    assert: (result) => {
+      expectOk(result);
+      expect(result.stdout).toContain('Updated 005930');
+    },
+  },
+  'brokerage detach-item': {
+    prepare: [
+      ['brokerage', 'store', 'detach-broker', '--items', 'AAPL'],
+      ['brokerage', 'attach-item', 'detach-broker', '005930'],
+    ],
+    args: ['brokerage', 'detach-item', 'detach-broker', '005930'],
+    assert: (result) => {
+      expectOk(result);
+      expect(result.stdout).toContain('Removed 005930');
+    },
+  },
+  'brokerage destroy': {
+    prepare: [['brokerage', 'store', 'e2e-broker-other']],
+    args: ['brokerage', 'destroy', 'e2e-broker-other', '--yes'],
+    assert: (result) => {
+      expectOk(result);
+      expect(result.stdout).toContain('Deleted brokerage e2e-broker-other');
+    },
+  },
   'bookmark list': {
     args: ['bookmark', 'list', ...json],
     assert: expectJsonArray,
@@ -430,7 +499,7 @@ export const PRISM_E2E_CASES: Record<string, PrismE2eCase> = {
     },
   },
   'bookmark store': {
-    args: ['bookmark', 'store', 'e2e-other', '--name', 'Other', '--items', '005930'],
+    args: ['bookmark', 'store', 'e2e-other', '--name', 'Other'],
     assert: (result) => {
       expectOk(result);
       expect(result.stdout).toContain('Created bookmark e2e-other');
@@ -444,24 +513,17 @@ export const PRISM_E2E_CASES: Record<string, PrismE2eCase> = {
     },
   },
   'bookmark attach-item': {
-    prepare: [['bookmark', 'store', 'attach-me', '--items', 'AAPL']],
-    args: ['bookmark', 'attach-item', 'attach-me', '005930', '--quantity', '1', '--currency', 'KRW'],
+    prepare: [['bookmark', 'store', 'attach-me']],
+    args: ['bookmark', 'attach-item', 'attach-me', '005930'],
     assert: (result) => {
       expectOk(result);
       expect(result.stdout).toContain('Added 005930');
     },
   },
-  'bookmark update-item': {
-    args: ['bookmark', 'update-item', 'e2e', '005930', '--quantity', '2'],
-    assert: (result) => {
-      expectOk(result);
-      expect(result.stdout).toContain('Updated 005930');
-    },
-  },
   'bookmark detach-item': {
     prepare: [
-      ['bookmark', 'store', 'detach-me', '--items', 'AAPL'],
-      ['bookmark', 'attach-item', 'detach-me', '005930'],
+      ['bookmark', 'store', 'detach-me'],
+      ['bookmark', 'attach-item', 'detach-me', '005930,AAPL'],
     ],
     args: ['bookmark', 'detach-item', 'detach-me', '005930'],
     assert: (result) => {

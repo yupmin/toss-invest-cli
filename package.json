@@ -4,7 +4,8 @@
   "description": "Toss Invest CLI",
   "scripts": {
     "dev": "tsx src/cli.ts",
-    "build": "npm run db:generate && tsup",
+    "build": "tsx scripts/sync-skill-version.ts && npm run db:generate && tsup",
+    "sync-skill-version": "tsx scripts/sync-skill-version.ts",
     "postinstall": "patch-package",
     "prepare": "npm run build",
     "start": "node dist/cli.js",
@@ -50,7 +51,8 @@
   },
   "files": [
     "dist",
-    "spec"
+    "spec",
+    "skills/toss-invest-cli"
   ],
   "engines": {
     "node": ">=22.12"

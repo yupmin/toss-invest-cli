@@ -24,6 +24,7 @@ import { createMarketIndicatorCommand } from './commands/market-indicator.js';
 import { createMarketIndicatorChartCommand } from './commands/market-indicator-chart.js';
 import { createSectorCommand } from './commands/sector.js';
 import { createSectorRankingCommand } from './commands/sector-ranking.js';
+import { createSkillCommand } from './commands/skill.js';
 import { createTransactionCommand } from './commands/transaction.js';
 
 /** Commander tree for `toss-invest-cli`, without parsing argv. */
@@ -56,6 +57,7 @@ export function buildCliProgram(): Command {
   program.addCommand(createConditionalOrderCommand());
   program.addCommand(createConditionalOrderHistoryCommand());
   program.addCommand(createBookmarkCommand());
+  program.addCommand(createSkillCommand());
 
   return program;
 }

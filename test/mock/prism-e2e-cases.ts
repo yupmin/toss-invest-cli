@@ -539,4 +539,29 @@ export const PRISM_E2E_CASES: Record<string, PrismE2eCase> = {
       expect(result.stdout).toContain('Deleted bookmark e2e-other');
     },
   },
+  'skill path': {
+    isolated: true,
+    args: ['skill', 'path'],
+    assert: (result) => {
+      expectOk(result);
+      expect(result.stdout).toContain('skills/toss-invest-cli');
+    },
+  },
+  'skill status': {
+    isolated: true,
+    args: ['skill', 'status', '--agent', 'claude', '--project', '--format', 'json'],
+    assert: (result) => {
+      expectOk(result);
+      const json = parseJson(result) as { rows: { state: string }[] };
+      expect(json.rows[0]?.state).toBe('missing');
+    },
+  },
+  'skill install': {
+    isolated: true,
+    args: ['skill', 'install', '--agent', 'claude', '--project', '--dry-run'],
+    assert: (result) => {
+      expectOk(result);
+      expect(result.stdout).toContain('Would install');
+    },
+  },
 };

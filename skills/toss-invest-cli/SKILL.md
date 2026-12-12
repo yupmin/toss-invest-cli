@@ -4,6 +4,7 @@ description: Query a Toss Securities (토스증권) brokerage account and market
 disable-model-invocation: true
 metadata:
   cli-version: "0.1.0"
+  min-cli-version: "0.1.0"
 ---
 
 # Toss Securities CLI
@@ -11,6 +12,17 @@ metadata:
 `toss-invest-cli` wraps the Toss Securities Open API. Reads are safe to run; order commands act on a real brokerage account, so they follow the stricter flow in [Orders](#orders).
 
 Choose the invocation, route the request, verify any unfamiliar options, run the command, then answer from its JSON.
+
+## 0. CLI preflight (run first)
+
+Before any other CLI command in this session:
+
+1. Run `toss-invest-cli --version` (or `npx -y github:yupmin/toss-invest-cli --version` when the CLI is not on `PATH`).
+2. **CLI missing** — the command fails or is not found: tell the user how to install the CLI (global npm from GitHub or npx). Do not run toss-invest-cli subcommands or read credentials until the CLI is installed. Full steps are in [setup — Install](references/setup.md#install).
+3. **CLI too old** — when the printed version is lower than `metadata.min-cli-version` in this file's frontmatter, tell the user to upgrade the CLI (`npm install -g github:yupmin/toss-invest-cli` or a fresh npx run). Do not assume commands from this skill exist on an older CLI.
+4. **Credentials** — after the CLI is available, if setup is not done yet, have the user run `toss-invest-cli config init` (or with `--client-id` / `--client-secret` flags). See [setup](references/setup.md#credentials).
+
+When the skill is installed without the CLI, this preflight is the only path forward until step 1 succeeds.
 
 ## Scope and safety
 
@@ -28,7 +40,7 @@ Node.js 22 or later is required. Use `toss-invest-cli` when it is on `PATH`. Oth
 
 The CLI reads `.env` and keeps its token in `.state-dir/` in the **current working directory**. Run every command from the folder that holds the user's `.env` (created with `config init`); from any other folder it finds no credentials. See [setup](references/setup.md).
 
-Run `toss-invest-cli --version` once. This skill was written for the CLI version in `metadata.cli-version` above. When the two differ, tell the user that the skill may describe commands or options this CLI does not have, and trust `--help` over this skill. When a command fails for a setup reason (missing credentials, 401, 403), follow [setup](references/setup.md).
+After [preflight](#0-cli-preflight-run-first) succeeds, compare `--version` to `metadata.cli-version` above. When they differ, tell the user that the skill may describe commands or options this CLI does not have, and trust `--help` over this skill. When a command fails for a setup reason (missing credentials, 401, 403), follow [setup](references/setup.md).
 
 ## 2. Route the request
 

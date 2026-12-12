@@ -15,13 +15,41 @@
 
 ## Install
 
-Node.js 22 or later is required. Without `toss-invest-cli` on `PATH`, run it from GitHub with npx:
+Node.js 22 or later is required.
+
+### CLI only (skill later)
+
+Without `toss-invest-cli` on `PATH`, run it from GitHub with npx:
 
 ```sh
 npx -y github:yupmin/toss-invest-cli --version
 ```
 
 npm clones the repository and builds `dist/` during install (the `prepare` script), so the first run is slow; later runs reuse npx's cache. Pass any command in place of `--version`, from the folder that holds the user's `.env`. To keep `toss-invest-cli` on `PATH`, the user can run `npm install -g github:yupmin/toss-invest-cli`; that writes into their global npm folder, so do it only when they ask. `toss-invest-cli --version` prints the version in use.
+
+### Skill only (CLI missing)
+
+Install the skill copy the user already has (for example the repo's `skills/toss-invest-cli/` or a path from their agent harness). Follow [CLI preflight](../SKILL.md#0-cli-preflight-run-first): run `--version` first; when the CLI is missing, install it with npx or global npm as above before any other command.
+
+### CLI first (install the skill from the package)
+
+After the CLI is installed from npm/GitHub, install the bundled skill (same tree as the repo's `skills/toss-invest-cli/`):
+
+```sh
+toss-invest-cli skill install
+```
+
+Use `--agent claude`, `--agent cursor`, or `--agent agents` to limit targets; repeat `--agent` or omit it for all. Add `--project` to install under the current directory instead of the home folder. `skill status` compares installed copies to the CLI bundle; `skill path` prints the bundled source directory.
+
+Typical harness paths (global; project uses the same folder names under the cwd):
+
+| Harness | Directory |
+| --- | --- |
+| Claude Code | `~/.claude/skills/toss-invest-cli` |
+| Cursor | `~/.cursor/skills/toss-invest-cli` |
+| Codex / Agent Skills | `~/.agents/skills/toss-invest-cli` |
+
+Re-run `skill install` after upgrading the CLI when `skill status` shows an older installed copy; use `--force` to overwrite without a version prompt failure.
 
 ## Credentials
 
@@ -99,7 +127,7 @@ The API keeps one valid token per client: issuing a new one revokes the token of
 
 ## Skill version
 
-The skill's `metadata.cli-version` names the CLI version it was written for; `toss-invest-cli --version` prints the version in use. When they differ, trust `--help` over this skill. The skill ships with the CLI in the project's `skills/toss-invest-cli` folder; a copy installed elsewhere is updated by copying that folder again, which writes into the user's configuration, so do it only when the user agrees.
+The skill's `metadata.cli-version` names the CLI version it was written for; `metadata.min-cli-version` is the lowest CLI version this skill supports. `toss-invest-cli --version` prints the version in use. When `cli-version` and the running CLI differ, trust `--help` over this skill. Update an installed copy with `toss-invest-cli skill install` (or `--force` when versions differ); that writes into the user's agent configuration, so do it only when the user agrees.
 
 ## Rate limits
 

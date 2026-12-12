@@ -1,7 +1,7 @@
 import { input, password, select } from '@inquirer/prompts';
 import { resolve } from 'node:path';
 import { Argument, Command, InvalidArgumentError } from 'commander';
-import { openBookmarkRepository, withBookmarkRepository } from '../bookmark/repository.js';
+import { openBrokerageRepository, withBrokerageRepository } from '../brokerage/repository.js';
 import { DEFAULT_API_BASE_URL } from '../config/api-base-url.js';
 import {
   ENV_KEYS,
@@ -41,7 +41,7 @@ export interface ConfigDeps {
 }
 
 export async function checkDatabase(config: DatabaseConfig): Promise<void> {
-  await withBookmarkRepository(() => openBookmarkRepository(config, { create: true }), () => Promise.resolve());
+  await withBrokerageRepository(() => openBrokerageRepository(config, { create: true }), () => Promise.resolve());
 }
 
 const defaultDeps: ConfigDeps = {
@@ -58,7 +58,7 @@ const defaultDeps: ConfigDeps = {
 
 const NOT_SET = '(not set)';
 
-const GENERATE_HINT = 'Run `toss-invest-cli config database generate` to create the bookmark tables.';
+const GENERATE_HINT = 'Run `toss-invest-cli config database generate` to create the database tables.';
 
 function validateHost(value: string): true | string {
   const host = parseHost(value);
@@ -99,7 +99,7 @@ function readInitSetting(name: SettingName, value: string, check: Validate): str
 
 export function createConfigCommand(deps: ConfigDeps = defaultDeps): Command {
   const config = new Command('config').description(
-    'Manage Toss Invest API credentials, settings and the bookmark database in ./.env',
+    'Manage Toss Invest API credentials, settings and the local database in ./.env',
   );
 
   config
@@ -198,7 +198,7 @@ export function createConfigCommand(deps: ConfigDeps = defaultDeps): Command {
 
   const database = config
     .command('database')
-    .description('Choose the bookmark database (sqlite or mysql) and save it to ./.env')
+    .description('Choose the local database (sqlite or mysql) and save it to ./.env')
     .addArgument(
       new Argument('[kind]', 'database driver').choices(DATABASE_KINDS).default('sqlite'),
     )
@@ -262,12 +262,12 @@ export function createConfigCommand(deps: ConfigDeps = defaultDeps): Command {
   database
     .command('generate')
     .description(
-      'Create the bookmark tables that do not exist and check the columns of those that do',
+      'Create the database tables that do not exist and check the columns of those that do',
     )
     .action(async () => {
       const target = loadDatabaseConfig(deps.cwd());
-      const reports = await withBookmarkRepository(
-        () => openBookmarkRepository(target, { create: true }),
+      const reports = await withBrokerageRepository(
+        () => openBrokerageRepository(target, { create: true }),
         (repository) => repository.generateSchema(),
       );
       console.log(`Database: ${describeDatabase(target)}`);

@@ -54,13 +54,13 @@ Set `TOSS_INVEST_API_BASE_URL` in the shell or `./.env` when pointing the CLI at
 
 ## Bookmark database
 
-Bookmarks live in a database chosen per working directory. With nothing configured it is the SQLite file `.state-dir/toss-invest.sqlite`; the user can switch to MySQL.
+Local brokerages and the bookmark symbol list share one database per working directory. With nothing configured it is the SQLite file `.state-dir/toss-invest.sqlite`; the user can switch to MySQL.
 
 - `config database` (or `config database sqlite [--path <file>]`) creates the SQLite file and saves `TOSS_INVEST_DATABASE=sqlite` and `TOSS_INVEST_SQLITE_PATH` to `.env`. It asks nothing.
 - `config database mysql` prompts for the host (`host` or `host:port`), user name, password (hidden) and database, tries to connect, and saves `TOSS_INVEST_DATABASE=mysql` and `TOSS_INVEST_MYSQL_HOST`, `_USERNAME`, `_PASSWORD` and `_DATABASE` only when the connection works. It is interactive and takes a password, so the user runs it, not you; never ask for the password in chat.
-- `config database generate` creates the bookmark tables that are missing and checks the columns of those that exist. It prints `Created table <name>`, `Table <name> already exists and matches`, or `Table <name> already exists but differs:` followed by one line per column; differences exit 1, and nothing is altered. Running it again is safe.
+- `config database generate` creates the database tables that are missing (`brokerages`, `brokerage_items`, `bookmark_groups`, `bookmark_group_items`), migrates legacy portfolio tables when present, and checks the columns of existing tables. It prints `Created table <name>`, `Table <name> already exists and matches`, or `Table <name> already exists but differs:` followed by one line per column; differences exit 1, and nothing is altered. Running it again is safe.
 
-The tables do not exist until `generate` runs once, so a first bookmark command fails with `The bookmark tables do not exist. Run \`toss-invest-cli config database generate\` first.` Running `generate` changes the user's database, so ask before you run it. When `generate` reports differences, show them to the user and let them decide whether to fix the columns or drop the tables; do not do either yourself.
+The tables do not exist until `generate` runs once, so a first `brokerage` or `bookmark` command fails with `The database tables do not exist. Run \`toss-invest-cli config database generate\` first.` Running `generate` changes the user's database, so ask before you run it. When `generate` reports differences, show them to the user and let them decide whether to fix the columns or drop the tables; do not do either yourself.
 
 Never open the SQLite file or connect to the MySQL database yourself, and never read or print the `TOSS_INVEST_MYSQL_PASSWORD` line. `config show` does not list the database settings; when they look wrong, ask the user to run `config database` again.
 
@@ -70,10 +70,10 @@ An error prints one line on stderr and exits 1. API and network errors print `Er
 
 | Message | Meaning |
 | --- | --- |
-| `The bookmark tables do not exist. ...` | see [bookmark database](#bookmark-database) |
+| `The database tables do not exist. ...` | see [bookmark database](#bookmark-database) |
 | `TOSS_INVEST_DATABASE must be sqlite or mysql ...`, `Missing MySQL settings (...)` | the user runs `config database` again |
 | `Missing credentials (...)` | `.env` is missing or not in the current directory; the user runs `config init`, or you run from the right folder |
-| `No account given. Pass --account ...` | no `--account` and no default account |
+| `No account given. Pass --account ...` | no `--account` and no default brokerage account |
 | `TOSS_INVEST_TIMEZONE is not an IANA time zone` | the user fixes it with `config set timezone <zone>` |
 | `Refused: read-only mode ...` | orders are disabled; see [settings](#settings) |
 | `Cannot ask for confirmation without a terminal. Pass --yes.` | an order without a TTY; follow the order flow in [orders](orders.md) |

@@ -13,31 +13,55 @@ enum Currency {
   KRW
 }
 
-model Bookmark {
-  id        BigInt         @id @default(autoincrement()) @db.UnsignedBigInt
-  key       String         @unique @db.VarChar(64)
-  name      String         @db.VarChar(255)
-  deposit   Float          @default(0) @db.Double
-  currency  Currency       @default(USD)
-  createdAt DateTime       @map("created_at") @db.DateTime(3)
-  updatedAt DateTime       @map("updated_at") @db.DateTime(3)
-  items     BookmarkItem[]
+model Brokerage {
+  id        BigInt          @id @default(autoincrement()) @db.UnsignedBigInt
+  key       String          @unique @db.VarChar(64)
+  name      String          @db.VarChar(255)
+  deposit   Float           @default(0) @db.Double
+  currency  Currency        @default(USD)
+  createdAt DateTime        @map("created_at") @db.DateTime(3)
+  updatedAt DateTime        @map("updated_at") @db.DateTime(3)
+  items     BrokerageItem[]
 
-  @@map("bookmarks")
+  @@map("brokerages")
 }
 
-model BookmarkItem {
-  id          BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
-  bookmarkId  BigInt   @map("bookmark_id") @db.UnsignedBigInt
-  symbol      String   @db.VarChar(32)
-  quantity    Float    @default(0) @db.Double
-  currency    Currency @default(USD)
-  averageCost Float    @default(0) @map("average_cost") @db.Double
-  createdAt   DateTime @map("created_at") @db.DateTime(3)
-  updatedAt   DateTime @map("updated_at") @db.DateTime(3)
-  bookmark    Bookmark @relation(fields: [bookmarkId], references: [id], onDelete: Cascade)
+model BrokerageItem {
+  id          BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  brokerageId BigInt    @map("brokerage_id") @db.UnsignedBigInt
+  symbol      String    @db.VarChar(32)
+  quantity    Float     @default(0) @db.Double
+  currency    Currency  @default(USD)
+  averageCost Float     @default(0) @map("average_cost") @db.Double
+  createdAt   DateTime  @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime  @map("updated_at") @db.DateTime(3)
+  brokerage   Brokerage @relation(fields: [brokerageId], references: [id], onDelete: Cascade)
 
-  @@unique([bookmarkId, symbol])
-  @@index([symbol], map: "bookmark_items_symbol")
-  @@map("bookmark_items")
+  @@unique([brokerageId, symbol])
+  @@index([symbol], map: "brokerage_items_symbol")
+  @@map("brokerage_items")
+}
+
+model BookmarkGroup {
+  id        BigInt              @id @default(autoincrement()) @db.UnsignedBigInt
+  key       String              @unique @db.VarChar(64)
+  name      String              @db.VarChar(256)
+  createdAt DateTime            @map("created_at") @db.DateTime(3)
+  updatedAt DateTime            @map("updated_at") @db.DateTime(3)
+  items     BookmarkGroupItem[]
+
+  @@map("bookmark_groups")
+}
+
+model BookmarkGroupItem {
+  id        BigInt        @id @default(autoincrement()) @db.UnsignedBigInt
+  groupId   BigInt        @map("group_id") @db.UnsignedBigInt
+  symbol    String        @db.VarChar(32)
+  createdAt DateTime      @map("created_at") @db.DateTime(3)
+  updatedAt DateTime      @map("updated_at") @db.DateTime(3)
+  group     BookmarkGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, symbol])
+  @@index([symbol], map: "bookmark_group_items_symbol")
+  @@map("bookmark_group_items")
 }

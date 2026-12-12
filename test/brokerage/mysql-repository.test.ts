@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BOOKMARK_MYSQL_CONNECTION_TIMEZONE } from '../../src/database/bookmark-timezone.js';
+import { DATABASE_MYSQL_CONNECTION_TIMEZONE } from '../../src/database/db-timezone.js';
 
 const createConnection = vi.fn();
 
@@ -16,7 +16,7 @@ describe('openMysqlRepository', () => {
       .mockRejectedValueOnce({ code: 'ER_SERVER_SSL_DISABLED', sqlMessage: 'SSL is disabled' })
       .mockResolvedValueOnce(conn);
 
-    const { openMysqlRepository } = await import('../../src/bookmark/mysql-repository.js');
+    const { openMysqlRepository } = await import('../../src/brokerage/mysql-repository.js');
     const repository = await openMysqlRepository({
       kind: 'mysql',
       host: 'db.local',
@@ -29,11 +29,11 @@ describe('openMysqlRepository', () => {
     expect(createConnection).toHaveBeenCalledTimes(2);
     expect(createConnection.mock.calls[0]?.[0]).toMatchObject({
       ssl: { rejectUnauthorized: false },
-      timezone: BOOKMARK_MYSQL_CONNECTION_TIMEZONE,
+      timezone: DATABASE_MYSQL_CONNECTION_TIMEZONE,
     });
     expect(createConnection.mock.calls[1]?.[0]).toMatchObject({
       allowPublicKeyRetrieval: true,
-      timezone: BOOKMARK_MYSQL_CONNECTION_TIMEZONE,
+      timezone: DATABASE_MYSQL_CONNECTION_TIMEZONE,
     });
     expect(createConnection.mock.calls[1]?.[0]).not.toHaveProperty('ssl');
   });

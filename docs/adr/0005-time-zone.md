@@ -13,7 +13,7 @@ The API uses KST for calendar dates and `+09:00` on date-times. Users may want A
 - `config init` offers that list with system default; saves `TOSS_INVEST_TIMEZONE` in `.env`.
 - For API commands: unset or empty `TOSS_INVEST_TIMEZONE` → system zone. Invalid zone → API commands fail with a `config set timezone` hint. `config show` prints the raw value.
 - Output: rewrite ISO 8601 date-times in `$.result` (with `Z` or offset) to `YYYY-MM-DDTHH:mm:ss[.sss]±HH:MM` in every format. Bare `YYYY-MM-DD` dates stay unchanged.
-- `bookmark show` JSON / `--json-path`: localize `created-at` and `updated-at` only when `TOSS_INVEST_TIMEZONE` is set; when unset, keep stored UTC (`...Z`). Table/csv list items only (no those timestamps).
+- `brokerage show` JSON / `--json-path`: localize `created-at` and `updated-at` only when `TOSS_INVEST_TIMEZONE` is set; when unset, keep stored UTC (`...Z`). Table/csv list items only (no those timestamps).
 - Input: KST calendar dates (`transaction --from/--to`, `--until`) pass through unchanged.
 - Input: date-time options need an explicit offset and pass through unchanged; `TOSS_INVEST_TIMEZONE` does not apply to input.
 

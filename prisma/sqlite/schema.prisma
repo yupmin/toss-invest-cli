@@ -13,31 +13,55 @@ enum Currency {
   KRW
 }
 
-model Bookmark {
-  id        Int            @id @default(autoincrement())
-  key       String         @unique
+model Brokerage {
+  id        Int             @id @default(autoincrement())
+  key       String          @unique
   name      String
-  deposit   Float          @default(0)
-  currency  Currency       @default(USD)
-  createdAt DateTime       @map("created_at")
-  updatedAt DateTime       @map("updated_at")
-  items     BookmarkItem[]
+  deposit   Float           @default(0)
+  currency  Currency        @default(USD)
+  createdAt DateTime        @map("created_at")
+  updatedAt DateTime        @map("updated_at")
+  items     BrokerageItem[]
 
-  @@map("bookmarks")
+  @@map("brokerages")
 }
 
-model BookmarkItem {
-  id          Int      @id @default(autoincrement())
-  bookmarkId  Int      @map("bookmark_id")
+model BrokerageItem {
+  id          Int       @id @default(autoincrement())
+  brokerageId Int       @map("brokerage_id")
   symbol      String
-  quantity    Float    @default(0)
-  currency    Currency @default(USD)
-  averageCost Float    @default(0) @map("average_cost")
-  createdAt   DateTime @map("created_at")
-  updatedAt   DateTime @map("updated_at")
-  bookmark    Bookmark @relation(fields: [bookmarkId], references: [id], onDelete: Cascade)
+  quantity    Float     @default(0)
+  currency    Currency  @default(USD)
+  averageCost Float     @default(0) @map("average_cost")
+  createdAt   DateTime  @map("created_at")
+  updatedAt   DateTime  @map("updated_at")
+  brokerage   Brokerage @relation(fields: [brokerageId], references: [id], onDelete: Cascade)
 
-  @@unique([bookmarkId, symbol])
-  @@index([symbol], map: "bookmark_items_symbol")
-  @@map("bookmark_items")
+  @@unique([brokerageId, symbol])
+  @@index([symbol], map: "brokerage_items_symbol")
+  @@map("brokerage_items")
+}
+
+model BookmarkGroup {
+  id        Int                 @id @default(autoincrement())
+  key       String              @unique
+  name      String
+  createdAt DateTime            @map("created_at")
+  updatedAt DateTime            @map("updated_at")
+  items     BookmarkGroupItem[]
+
+  @@map("bookmark_groups")
+}
+
+model BookmarkGroupItem {
+  id        Int           @id @default(autoincrement())
+  groupId   Int           @map("group_id")
+  symbol    String
+  createdAt DateTime      @map("created_at")
+  updatedAt DateTime      @map("updated_at")
+  group     BookmarkGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, symbol])
+  @@index([symbol], map: "bookmark_group_items_symbol")
+  @@map("bookmark_group_items")
 }
